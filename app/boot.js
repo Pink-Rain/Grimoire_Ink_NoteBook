@@ -14,7 +14,7 @@
       document.body.appendChild(s);
     });
   }
-  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).catch(function (e) {
+  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).catch(function (e) {
     console.error(e);
     document.body.insertAdjacentHTML('beforeend', '<p style="font-family:serif;padding:24px">Ink Notebook n’a pas pu démarrer : ' + String(e.message || e) + '</p>');
   });

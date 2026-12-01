@@ -41,9 +41,9 @@ const PATCHES = [
   ['« + Nouveau livre » crée un livre',
     "if (q('[data-newbook]')) { toast('Créer un livre : prochaine maquette.'); return; }",
     "if (q('[data-newbook]')) { nbCreateBook(); return; }"],
-  ['un livre sans page s’ouvre sur sa page de livre',
+  ['ouvrir un livre mène à sa page de garde (le tableau de bord), pas à sa première page',
     'state.book = b; if (first) goPage(first); return; }',
-    'state.book = b; if (first) goPage(first); else nbOpenEmptyBook(b); return; }'],
+    'state.book = b; nbOpenEmptyBook(b); return; }'],
   ['les vocaux s’enregistrent pour de vrai (note Vocal et galerie)',
     /if \(\(el = q\('\[data-rec\]'\)\)\) \{\n[\s\S]*?\n      return true;\n    \}/,
     "if ((el = q('[data-rec]'))) { nbRec(el, b, redo); return true; }\n    if ((el = q('[data-grec]'))) { nbRec(el, b.items[+el.dataset.grec], redo); return true; }"],
@@ -64,7 +64,22 @@ const PATCHES = [
     "const b = bookById(state.book) || db.books[0], M = window.NoteBookMenu; if (!M) return;\n  if (!b) { drawer.innerHTML = '<div class=\"mbas\" style=\"top:48px\"><button data-go-trash>Corbeille</button><button data-settings>Réglages</button></div>'; return; }"],
   ['le nom de l’app : Grimoire Ink Notebook',
     '<div class="crumb">Grimoire · Note Book</div>',
-    '<div class="crumb">Grimoire · Ink Notebook</div>'],
+    '<div class="crumb"><button data-nbgohome>Grimoire</button> · Ink Notebook</div>'],
+  ['la page de garde de Grimoire (vue « home »)',
+    'tags: renderTags })[state.view]();',
+    'tags: renderTags, home: () => nbRenderHome() })[state.view]();'],
+  ['Atelier : un onglet Sommaire (déplacer, supprimer, règles des pages)',
+    "[['etiquettes', 'Étiquettes'], ['types', 'Types'], ['styles', 'Styles']]",
+    "[['etiquettes', 'Étiquettes'], ['types', 'Types'], ['styles', 'Styles'], ['sommaire', 'Sommaire']]"],
+  ['Atelier : l’onglet Sommaire n’a pas de compte par endroit',
+    "styles: id => db.styles.filter(x => !x.deleted && x.bookId === b.id && (x.nodeId || null) === id).length }[tab];",
+    "styles: id => db.styles.filter(x => !x.deleted && x.bookId === b.id && (x.nodeId || null) === id).length }[tab] || (() => 0);"],
+  ['Réglages de la note : Favorite',
+    '<div class="rgsec"><span class="k2">Recto / verso</span>',
+    '${nbFavRow(n)}<div class="rgsec"><span class="k2">Recto / verso</span>'],
+  ['une page montre aussi ses notes miroir',
+    'const book = bookById(pg.bookId), path = pathOf(pg.id), ns = notesOf(pg.id);',
+    'const book = bookById(pg.bookId), path = pathOf(pg.id), ns = nbPageNotes(pg);'],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -112,7 +127,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.4.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Ouvrir un livre mène à sa page de garde : le titre, le résumé, le sommaire, puis un tableau de bord (dernières notes, favorites).",
+      "Toucher « Grimoire », en haut de la bibliothèque, ouvre la page de garde de tous les livres.",
+      "« + partie » ajoute au tableau de bord : un type de note, les médias, une étiquette (avec ou sans valeur), des notes choisies.",
+      "Une note devient favorite dans ses Réglages.",
+      "Les étiquettes se changent depuis la note : toucher une étiquette ouvre un petit pop-up.",
+      "Atelier › Sommaire : glisser chapitres, sous-chapitres et pages pour les déplacer ; ✕ les envoie à la corbeille, d’où on les remet.",
+      "Pages liées : des pages d’un même chapitre suivent une étiquette Choix ; une note va d’elle-même sur la page de sa valeur.",
+      "Pages miroir : une page montre aussi, sans les déplacer, les notes d’un chapitre ou du livre qui portent une étiquette."
+    ]
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-01",
     "changes": [

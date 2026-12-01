@@ -23,7 +23,11 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
 - `ext.js` : livre neuf (`nbCreateBook`), vocaux (`nbRec`, `togglePlay`), Réglages (Synchronisation, Mises à jour),
   synchro Drive (`NBSync`, fichier `notebook.json` + un fichier par média dans appDataFolder), intégrations réelles
   (au toucher), ouverture des fichiers joints, bouton Retour Android (`nbBack`).
-- `boot.js` : attend les données, puis charge notebook.js et ext.js. `fonts/` : les polices, sans internet.
+- `organiser.js` : étiquettes réglées depuis la note (pop-up), favorites (`note.fav`, Réglages de la note),
+  Atelier › Sommaire (glisser = `parentId`/`order`, ✕ = `deleted` + `delBy`, remis depuis la corbeille), règles des pages
+  (`page.rule` : `{ mode: 'lie', tag, val }` → `nbRehome()` déplace les notes ; `{ mode: 'miroir', scope, tag, val }` →
+  `nbPageNotes()`), pages de garde (livre : sous la page du livre ; Grimoire : vue `home`), parties dans `db.dash[livre|'*']`.
+- `boot.js` : attend les données, puis charge notebook.js, ext.js et organiser.js. `fonts/` : les polices, sans internet.
 
 Les plateformes :
 - **PC** (`desktop/`) : Electron sert `web/` en `app://notebook/`. Données : `userData/notebook/data.json`
