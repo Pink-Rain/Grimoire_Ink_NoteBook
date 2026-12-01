@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-01",
+    "changes": [
+      "La page de garde d’un livre devient un vrai tableau de bord : des modules côte à côte ou dessous (Sommaire, Résumé, Dernières notes, Favorites, un type de note, les médias, une étiquette, des notes choisies).",
+      "Arranger la page (petit bouton en haut à droite) : glisser un module, choisir sa largeur (⅓, ½, ⅔, toute), le retirer, en ajouter ; ✓ termine.",
+      "Un seul sommaire, le même dans la page de garde et dans Atelier › Sommaire : toucher une page l’ouvre, double-clic (appui long au téléphone) renomme, ⋮⋮ déplace, + ajoute, ✕ met à la corbeille, « règle » sur une page.",
+      "Plus de page « Grimoire » à part : le haut de la bibliothèque redevient un simple titre.",
+      "Les onglets de l’Atelier passent à la ligne sur les téléphones étroits (l’onglet Sommaire sortait de l’écran)."
+    ]
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-01",
     "changes": [

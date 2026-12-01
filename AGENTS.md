@@ -26,7 +26,9 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
 - `organiser.js` : étiquettes réglées depuis la note (pop-up), favorites (`note.fav`, Réglages de la note),
   Atelier › Sommaire (glisser = `parentId`/`order`, ✕ = `deleted` + `delBy`, remis depuis la corbeille), règles des pages
   (`page.rule` : `{ mode: 'lie', tag, val }` → `nbRehome()` déplace les notes ; `{ mode: 'miroir', scope, tag, val }` →
-  `nbPageNotes()`), pages de garde (livre : sous la page du livre ; Grimoire : vue `home`), parties dans `db.dash[livre|'*']`.
+  `nbPageNotes()`). Un seul sommaire éditable, `nbToc()`, dans le module Sommaire et dans Atelier › Sommaire (toucher =
+  ouvrir, double-clic / appui long = renommer, ⋮⋮ = glisser, + = ajouter, ✕ = corbeille). Page de garde = `renderBook`
+  remplacée : grille de 6 colonnes, modules `db.garde[livre]` = `[{ id, kind, span: 2|3|4|6, … }]`, mode « arranger ».
 - `boot.js` : attend les données, puis charge notebook.js, ext.js et organiser.js. `fonts/` : les polices, sans internet.
 
 Les plateformes :

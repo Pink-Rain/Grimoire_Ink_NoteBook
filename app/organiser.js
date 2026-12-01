@@ -141,19 +141,27 @@ function nbRuleText(pg) {
   if (!t) return '';
   return r.mode === 'lie' ? `liée · ${t.name} = ${val}` : `miroir · ${t.name}${r.val ? ' = ' + val : ''} · ${r.scope === 'livre' ? 'tout le livre' : 'ce chapitre'}`;
 }
-function nbSommaireHTML(b) {
-  const row = (x, depth) => {
-    const kids = x.kind === 'page' ? [] : children(b.id, x.id);
-    const name = esc(x.title || (x.kind === 'page' ? 'Page sans nom' : 'Chapitre sans nom'));
-    return `<div class="nbrow ${x.kind === 'page' ? 'pg' : 'ch'}" data-nd="${x.id}" style="--d:${depth}">
+/* LE sommaire (un seul, le même dans le module Sommaire de la page de garde et dans Atelier › Sommaire) :
+   toucher une page l'ouvre ; double-clic (appui long au téléphone) sur un titre le renomme ; ⋮⋮ glisse ;
+   + ajoute (au bout d'un chapitre : une page ou un sous-chapitre ; en bas : un chapitre ou une page) ;
+   règle (pages) ; ✕ corbeille. Les gestes n'apparaissent qu'au survol (pâles au téléphone). */
+function nbToc(b) {
+  const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
+  const acts = x => `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
+  const row = (x, d, num) => {
+    const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = isPg && nbRuleText(x);
+    const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}" data-nd="${x.id}" style="--d:${d}">
         <span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
-        <span class="nbt">${name}</span>${x.kind === 'page' && nbRuleText(x) ? `<span class="k2 nbrule">${esc(nbRuleText(x))}</span>` : ''}
-        <span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : ''}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>
-      </div>${kids.map(k => row(k, depth + 1)).join('')}`;
+        <span class="t" data-nbname="${x.id}" ${isPg ? `data-nbopen="${x.id}"` : ''}>${num ? `<span class="num">${num}.</span>` : ''}${name}</span>${rule ? `<span class="k2 nbrule">${esc(rule)}</span>` : ''}
+        <span class="lead"></span><span class="n">${(isPg ? notesOf(x.id).length : nn(x.id)) || ''}</span>${acts(x)}</div>`;
+    return isPg ? line : `<div class="nbtocg">${line}${children(b.id, x.id).map(k => row(k, d + 1, '')).join('')}</div>`;
   };
+  let k = 0;
   const top = children(b.id, null);
-  return `<div class="nbsom">${top.map(x => row(x, 0)).join('') || '<p class="hint">Pas encore de chapitre ni de page.</p>'}<div class="nbrow nbend" data-nd="" style="--d:0"><span class="k2">fin du livre</span></div></div>`;
+  return `<div class="nbsom nbtocs">${top.map(x => row(x, 0, x.kind === 'page' ? '' : ++k)).join('') || '<p class="hint">Pas encore de chapitre ni de page.</p>'}
+    <div class="nbrow nbend" data-nd="" style="--d:0"><button class="nbplus" data-nbadd="" aria-label="Ajouter un chapitre ou une page" title="Ajouter">+</button></div></div>`;
 }
+const nbSommaireHTML = nbToc;
 const nbRT0 = renderTags;
 renderTags = function () {
   nbRT0();
@@ -161,13 +169,39 @@ renderTags = function () {
   const b = bookById(state.tagBook) || bookById(state.book) || db.books[0]; if (!b) return;
   const page = $('.tagspage', view), tabs = $('.attabs', page);
   while (tabs.nextSibling) tabs.nextSibling.remove();
-  tabs.insertAdjacentHTML('afterend', `<p class="lede">Glisse un chapitre, un sous-chapitre ou une page par ⋮⋮ pour le déplacer : au-dessus ou au-dessous d’une ligne, ou dans un chapitre. ✕ l’envoie à la corbeille. Une page peut suivre une règle.</p>${nbSommaireHTML(b)}`);
+  tabs.insertAdjacentHTML('afterend', `<p class="lede">Touche une page pour l’ouvrir. Double-clic (appui long au téléphone) sur un titre pour le renommer, ⋮⋮ pour le déplacer, + pour ajouter, ✕ pour la corbeille.</p>${nbToc(b)}`);
 };
 document.addEventListener('click', e => {
   let b;
   if ((b = e.target.closest('[data-nbdel]'))) { e.stopPropagation(); nbDeleteNode(b.dataset.nbdel); }
   else if ((b = e.target.closest('[data-nbrule]'))) { e.stopPropagation(); nbRuleOpen(b, nodeById(b.dataset.nbrule)); }
 }, true);
+
+/* ouvrir une page ; renommer en place (double-clic, ou appui long au téléphone) */
+let nbPress = null;
+function nbRename(el) {
+  const nd = nodeById(el.dataset.nbname); if (!nd) return;
+  el.querySelector('.num')?.remove();
+  el.textContent = nd.title || ''; el.contentEditable = 'true'; el.dataset.ph = nd.kind === 'page' ? 'Page sans nom' : 'Chapitre sans nom';
+  el.focus(); const r = document.createRange(); r.selectNodeContents(el); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+  const done = ok => { el.removeEventListener('blur', blur); el.removeEventListener('keydown', key); if (ok) { nd.title = el.textContent.trim(); touch(nd); persist(); } nbRerender(); };
+  const blur = () => done(true), key = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } else if (e.key === 'Escape') { e.preventDefault(); el.removeEventListener('blur', blur); done(false); } };
+  el.addEventListener('blur', blur); el.addEventListener('keydown', key);
+}
+document.addEventListener('dblclick', e => { const t = e.target.closest('[data-nbname]'); if (t && t.contentEditable !== 'true') { e.preventDefault(); e.stopPropagation(); nbRename(t); } }, true);
+document.addEventListener('pointerdown', e => {
+  const t = e.target.closest('[data-nbname]'); if (!t || e.pointerType === 'mouse' || t.contentEditable === 'true') return;
+  nbPress = { t, x: e.clientX, y: e.clientY, timer: setTimeout(() => { nbPress.long = true; nbRename(t); }, 550) };
+}, true);
+document.addEventListener('pointermove', e => { if (nbPress && Math.hypot(e.clientX - nbPress.x, e.clientY - nbPress.y) > 8) { clearTimeout(nbPress.timer); nbPress = null; } }, true);
+document.addEventListener('pointerup', () => { if (nbPress) clearTimeout(nbPress.timer); }, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-nbopen]'); if (!t || t.contentEditable === 'true') return;
+  if (nbPress && nbPress.long) { nbPress = null; return; }
+  e.stopPropagation(); const id = t.dataset.nbopen;
+  setTimeout(() => { if (t.contentEditable !== 'true') goPage(id); }, 260);   /* laisse la place au double-clic */
+}, true);
+document.addEventListener('dblclick', () => {}, true);
 
 /* glisser une ligne (souris ou doigt) */
 let nbDrag = null;
@@ -299,123 +333,199 @@ renderPage = function () {
   if (txt) { const meta = $('.pagehead .meta', view); if (meta) meta.insertAdjacentHTML('afterend', `<div class="meta nbrulemeta">${esc(txt)}</div>`); }
 };
 
-/* ============ les pages de garde (un livre, et Grimoire) ============ */
+/* ============ la page de garde d'un livre : un tableau de bord de modules ============
+   On y arrive en ouvrant un livre (son sceau, ou son nom en haut du menu).
+   En haut : le chemin, le titre (modifiable), les nombres, et un petit bouton pour arranger.
+   Puis une grille de modules (1/3, 1/2, 2/3 ou toute la largeur), côte à côte puis dessous :
+   Sommaire, Résumé, Dernières notes, Favorites, un type de note, les médias, une étiquette, des notes choisies.
+   Rien n'est affiché en permanence : « arranger » montre la poignée de chaque module (glisser), ses largeurs, son ✕
+   et « + module » ; ✓ termine. Les modules d'un livre sont dans db.garde[livre]. */
 const NB_MEDIA = ['image', 'gallery', 'vocal', 'file', 'embed', 'sketch'];
-const NB_PARTS = { recent: 'Dernières notes', fav: 'Favorites', type: 'Un type de note', media: 'Les médias', tag: 'Une étiquette', pick: 'Des notes choisies' };
-function nbScopeNotes(bookId) {
-  const live = new Set(db.nodes.filter(p => p.kind === 'page' && !p.deleted && (!bookId || p.bookId === bookId)).map(p => p.id));
+const NB_MODS = { sommaire: 'Sommaire', resume: 'Résumé', recent: 'Dernières notes', fav: 'Favorites', type: 'Un type de note', media: 'Les médias', tag: 'Une étiquette', pick: 'Des notes choisies' };
+const NB_SPANS = [[2, '⅓'], [3, '½'], [4, '⅔'], [6, 'toute']];
+let nbArrange = false;
+function nbGarde(bookId) {
+  db.garde = db.garde || {};
+  if (!db.garde[bookId]) db.garde[bookId] = [
+    { id: 'sommaire', kind: 'sommaire', span: 2 }, { id: 'recent', kind: 'recent', span: 4 },
+    { id: 'resume', kind: 'resume', span: 2 }, { id: 'fav', kind: 'fav', span: 4 }];
+  return db.garde[bookId];
+}
+function nbBookNotes(bookId) {
+  const live = new Set(pagesOf(bookId).map(p => p.id));
   return db.notes.filter(n => !n.deleted && live.has(n.pageId));
 }
-function nbDash(key) {
-  db.dash = db.dash || {};
-  if (!db.dash[key]) db.dash[key] = [{ id: 'recent', kind: 'recent' }, { id: 'fav', kind: 'fav' }];
-  return db.dash[key];
+function nbModTitle(m) {
+  if (m.kind === 'type') return GNAME[m.type] || 'Type';
+  if (m.kind === 'media') return m.all ? 'Tous les médias' : 'Les derniers médias';
+  if (m.kind === 'tag') { const t = typeById(m.tag); if (!t) return 'Étiquette'; const v = m.val && t.values ? (t.values.find(x => x.id === m.val) || {}).label : ''; return t.name + (v ? ' · ' + v : ''); }
+  return NB_MODS[m.kind];
 }
-function nbPartTitle(p) {
-  if (p.kind === 'type') return GNAME[p.type] || 'Type';
-  if (p.kind === 'media') return p.all ? 'Tous les médias' : 'Les derniers médias';
-  if (p.kind === 'tag') { const t = typeById(p.tag); if (!t) return 'Étiquette'; const v = p.val && t.values ? (t.values.find(x => x.id === p.val) || {}).label : ''; return t.name + (v ? ' · ' + v : ''); }
-  return NB_PARTS[p.kind];
-}
-function nbPartNotes(p, bookId) {
-  const all = nbScopeNotes(bookId), byDate = a => a.sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt));
-  if (p.kind === 'recent') return byDate(all).slice(0, 8);
-  if (p.kind === 'fav') return byDate(all.filter(n => n.fav));
-  if (p.kind === 'type') return byDate(all.filter(n => kindOf(n) === p.type));
-  if (p.kind === 'media') { const m = byDate(all.filter(n => NB_MEDIA.includes(kindOf(n)))); return p.all ? m : m.slice(0, 8); }
-  if (p.kind === 'tag') return byDate(all.filter(n => nbMatches(n, { tag: p.tag, val: p.val || null })));
-  if (p.kind === 'pick') return (p.ids || []).map(id => all.find(n => n.id === id)).filter(Boolean);
+function nbModNotes(m, bookId) {
+  const all = nbBookNotes(bookId), byDate = a => a.sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt));
+  if (m.kind === 'recent') return byDate(all).slice(0, 8);
+  if (m.kind === 'fav') return byDate(all.filter(n => n.fav));
+  if (m.kind === 'type') return byDate(all.filter(n => kindOf(n) === m.type));
+  if (m.kind === 'media') { const x = byDate(all.filter(n => NB_MEDIA.includes(kindOf(n)))); return m.all ? x : x.slice(0, 8); }
+  if (m.kind === 'tag') return byDate(all.filter(n => nbMatches(n, { tag: m.tag, val: m.val || null })));
+  if (m.kind === 'pick') return (m.ids || []).map(id => all.find(n => n.id === id)).filter(Boolean);
   return [];
 }
-const nbWhere = n => { const pg = nodeById(n.pageId), b = pg && bookById(pg.bookId); return pg ? (state.view === 'home' && b ? b.title + ' · ' : '') + (pg.title || 'Page sans nom') : ''; };
-function nbPartsHTML(key, bookId) {
-  const parts = nbDash(key);
-  return `<div class="nbparts">${parts.map(p => {
-    const ns = nbPartNotes(p, bookId);
-    return `<section class="nbpart" data-nbpart="${p.id}"><div class="nbphead"><span class="k2">${esc(nbPartTitle(p))}</span>${p.kind === 'pick' ? `<button class="tlink" data-nbpickopen="${p.id}">choisir</button>` : ''}<button class="tlink" data-nbpartdel="${p.id}" aria-label="Retirer cette partie" title="Retirer">✕</button></div>
-      ${ns.length ? `<div class="mosaic">${ns.map((n, i) => noteHTML(n, { idx: i, src: nbWhere(n) })).join('')}</div>` : `<p class="hint">${p.kind === 'fav' ? 'Une note devient favorite dans ses Réglages.' : p.kind === 'pick' ? 'Touche « choisir » pour y mettre des notes.' : 'Rien pour l’instant.'}</p>`}</section>`;
-  }).join('')}<button class="bknewch nbaddpart" data-nbaddpart="${esc(key)}">+ partie</button></div>`;
+const nbWhere = n => { const pg = nodeById(n.pageId); return pg ? (pg.title || 'Page sans nom') : ''; };
+function nbModBody(m, b) {
+  if (m.kind === 'sommaire') return nbToc(b);
+  if (m.kind === 'resume') return `<div class="bkresume" contenteditable="true" data-bk-resume data-ph="De quoi parle ce livre ?">${esc(b.resume || '')}</div>`;
+  const ns = nbModNotes(m, b.id);
+  return ns.length ? `<div class="mosaic">${ns.map((n, i) => noteHTML(n, { idx: i, src: nbWhere(n) })).join('')}</div>`
+    : `<p class="hint">${m.kind === 'fav' ? 'Une note devient favorite dans ses Réglages.' : m.kind === 'pick' ? 'Touche « choisir » pour y mettre des notes.' : 'Rien pour l’instant.'}</p>`;
 }
-function nbMountParts() {
-  $$('.nbparts .mosaic', view).forEach(m => layoutMosaic(m));
-  watchNotes(view); inkify(view);
+function nbModHTML(m, b) {
+  const ctl = nbArrange ? `<span class="nbgrab" data-nbmgrab="${m.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
+      <span class="nbspans">${NB_SPANS.map(([s, l]) => `<button class="famb" data-nbspan="${m.id}:${s}" aria-current="${(m.span || 3) === s}">${l}</button>`).join('')}</span>
+      <button class="tlink" data-nbmdel="${m.id}" aria-label="Retirer ce module" title="Retirer">✕</button>` : '';
+  return `<section class="nbmod" data-nbmod="${m.id}" style="--span:${m.span || 3}">
+      <header class="nbmhead"><span class="k2">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : ''}${ctl}</header>
+      <div class="nbmbody">${nbModBody(m, b)}</div></section>`;
 }
-/* le livre : sa page de livre (titre, résumé, sommaire) puis ses parties */
-const nbRB0 = renderBook;
+function nbArrangeSVG(on) {
+  if (on) return $('#libDone') ? $('#libDone').innerHTML : '✓';
+  const sd = 31; let out = '';
+  [[2, 2], [11, 2], [2, 11], [11, 11]].forEach(([x, y], i) => handRect(7, 7, sd + i, { amp: .35, bow: .4, over: .8 }).forEach(d => { out += `<g transform="translate(${x} ${y})">${S(d, 1.1, .9)}</g>`; }));
+  return `<svg viewBox="0 0 20 20" aria-hidden="true">${out}</svg>`;
+}
 renderBook = function () {
-  nbRB0();
-  const b = bookById(state.book); if (!b || state.view !== 'book') return;
-  $('.bk', view).insertAdjacentHTML('beforeend', `<section class="nbdash"><span class="k2">Tableau de bord</span>${nbPartsHTML(b.id, b.id)}</section>`);
-  nbMountParts();
-};
-/* Grimoire : tous les livres */
-function nbRenderHome() {
-  const books = db.books.filter(b => !b.deleted);
-  const som = books.map(b => `<div class="bkc"><div class="bkrow"><button class="bkt nbbook" data-nbopenbook="${b.id}">${esc(b.title || 'Sans titre')}</button><span class="bkn">${plural(pagesOf(b.id).length, 'page', 'pages')}</span></div>
-      <div class="bksub">${children(b.id, null).map(c => c.kind === 'page' ? `<div class="bkpg"><span class="dash">—</span><span class="bkt">${esc(c.title || 'Page sans nom')}</span><button class="bkgo" data-go="${c.id}">ouvrir →</button></div>` : `<div class="bkpg"><span class="dash">·</span><span class="bkt">${esc(c.title || 'Chapitre sans nom')}</span></div>`).join('')}</div></div>`).join('');
-  view.innerHTML = `<header class="pagehead"><div class="crumb"><button data-go-lib>Bibliothèque</button></div><h1>Grimoire</h1>
-    <div class="meta">${[plural(books.length, 'livre', 'livres'), plural(nbScopeNotes(null).length, 'note', 'notes')].join(' · ')}</div></header>
-    <div class="bk"><section><span class="k2">Sommaire</span>${som || '<p class="hint">Pas encore de livre.</p>'}</section>
-    <section class="nbdash"><span class="k2">Tableau de bord</span>${nbPartsHTML('*', null)}</section></div>`;
+  const b = bookById(state.book); if (!b) { state.view = 'library'; return renderLibrary(); }
+  const all = db.nodes.filter(n => n.bookId === b.id && !n.deleted), pages = all.filter(n => n.kind === 'page');
+  const mods = nbGarde(b.id);
+  view.innerHTML = `<header class="pagehead nbgardehead"><div class="crumb"><button data-go-lib>Bibliothèque</button></div>
+      <h1 contenteditable="true" spellcheck="false" data-bk-title data-ph="Sans titre">${esc(b.title)}</h1>
+      <div class="meta">${[plural(all.length - pages.length, 'chapitre', 'chapitres'), plural(pages.length, 'page', 'pages'), plural(nbBookNotes(b.id).length, 'note', 'notes')].join(' · ')}</div>
+      <button class="nbarr" data-nbarrange aria-pressed="${nbArrange}" aria-label="${nbArrange ? 'Terminer' : 'Arranger la page'}" title="${nbArrange ? 'Terminer' : 'Arranger la page'}">${nbArrangeSVG(nbArrange)}</button></header>
+    <div class="bk nbgarde${nbArrange ? ' arr' : ''}">${mods.map(m => nbModHTML(m, b)).join('')}
+      ${nbArrange ? `<button class="nbmod nbmadd" data-nbaddmod style="--span:2"><span>+ module</span></button>` : ''}</div>`;
   view.scrollTop = 0;
-  nbMountParts();
-}
+  $$('.nbgarde .mosaic', view).forEach(m => layoutMosaic(m));
+  watchNotes(view); inkify(view);
+};
+/* le nom du livre, en haut du menu, ouvre aussi la page de garde (c'est la page du livre de la maquette) */
+function nbRerender() { const y = view.scrollTop; render(); view.scrollTop = y; }
 document.addEventListener('click', e => {
   let b;
-  if ((b = e.target.closest('[data-nbgohome]'))) { e.stopPropagation(); closeSheet(); state.view = 'home'; render(); }
-  else if ((b = e.target.closest('[data-nbopenbook]'))) { e.stopPropagation(); state.book = b.dataset.nbopenbook; state.view = 'book'; render(); }
-  else if ((b = e.target.closest('[data-nbpartdel]'))) {
-    e.stopPropagation(); const key = state.view === 'home' ? '*' : state.book, parts = nbDash(key), i = parts.findIndex(p => p.id === b.dataset.nbpartdel);
-    if (i >= 0) { const [gone] = parts.splice(i, 1); persist(); rerenderKeepScroll(); toast(`« ${nbPartTitle(gone)} » retirée.`, 'Annuler', () => { parts.splice(i, 0, gone); persist(); rerenderKeepScroll(); }); }
+  if ((b = e.target.closest('[data-nbarrange]'))) { e.stopPropagation(); nbArrange = !nbArrange; nbRerender(); }
+  else if ((b = e.target.closest('[data-nbspan]'))) { e.stopPropagation(); const [id, s] = b.dataset.nbspan.split(':'), m = nbGarde(state.book).find(x => x.id === id); m.span = +s; persist(); nbRerender(); }
+  else if ((b = e.target.closest('[data-nbmdel]'))) {
+    e.stopPropagation(); const mods = nbGarde(state.book), i = mods.findIndex(x => x.id === b.dataset.nbmdel);
+    if (i >= 0) { const [gone] = mods.splice(i, 1); persist(); nbRerender(); toast(`« ${nbModTitle(gone)} » retiré.`, 'Annuler', () => { mods.splice(i, 0, gone); persist(); nbRerender(); }); }
   }
-  else if ((b = e.target.closest('[data-nbaddpart]'))) { e.stopPropagation(); nbPopOpen(b, nbAddPartHTML({})); nbPop.add = { key: b.dataset.nbaddpart, step: {} }; }
+  else if ((b = e.target.closest('[data-nbaddmod]'))) { e.stopPropagation(); nbPopOpen(b, nbAddModHTML({})); nbPop.add = { step: {} }; }
   else if ((b = e.target.closest('[data-nbpickopen]'))) { e.stopPropagation(); nbPopOpen(b, nbPickHTML(b.dataset.nbpickopen, '')); nbPop.pick = b.dataset.nbpickopen; }
+  else if ((b = e.target.closest('[data-nbadd]'))) { e.stopPropagation(); nbPopOpen(b, nbAddNodeHTML(b.dataset.nbadd, null)); nbPop.addNode = { parent: b.dataset.nbadd || null }; setTimeout(() => $('[data-nbnodename]', nbPop && nbPop.el)?.focus(), 30); }
 }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && nbArrange && state.view === 'book' && !nbPop && !sheetKind) { nbArrange = false; nbRerender(); } });
 
-/* « + partie » : on choisit ce qu'elle montre */
-function nbAddPartHTML(s) {
-  const bookId = state.view === 'home' ? null : state.book;
-  let h = `<span class="k">Une partie</span><div class="famrow">${Object.entries(NB_PARTS).map(([k, l]) => `<button class="famb" data-nbak="${k}" aria-current="${s.kind === k}">${l}</button>`).join('')}</div>`;
+/* + dans le sommaire : une page, un sous-chapitre (dans un chapitre) ou un chapitre (en bas) */
+/* le livre en cours : celui de l'Atelier quand on y est */
+const nbCurBook = () => (state.view === 'tags' ? state.tagBook || state.book : state.book);
+function nbAddNodeHTML(parent, kind) {
+  const c = parent && nodeById(parent), k = kind || (c ? 'page' : 'chapter');
+  return `<span class="k">${c ? 'Dans « ' + esc(c.title || 'Chapitre sans nom') + ' »' : 'Dans le livre'}</span>
+    <div class="famrow">${[['page', 'Une page'], ['chapter', c ? 'Un sous-chapitre' : 'Un chapitre']].map(([x, l]) => `<button class="famb" data-nbnk="${x}" aria-current="${k === x}">${l}</button>`).join('')}</div>
+    <label class="field ink" data-ink="line"><input data-nbnodename data-kind="${k}" placeholder="${k === 'page' ? 'Nom de la page' : 'Nom du chapitre'}" autocomplete="off"></label>
+    <p class="hint">Entrée pour créer.</p>`;
+}
+document.addEventListener('click', e => {
+  if (!nbPop || !nbPop.addNode || !nbPop.el.contains(e.target)) return;
+  const b = e.target.closest('[data-nbnk]'); if (!b) return;
+  nbPopFill(nbAddNodeHTML(nbPop.addNode.parent, b.dataset.nbnk)); $('[data-nbnodename]', nbPop.el)?.focus();
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !nbPop || !nbPop.addNode || !e.target.matches('[data-nbnodename]')) return;
+  e.preventDefault();
+  const name = e.target.value.trim(), kind = e.target.dataset.kind, n = newNode(kind, nbCurBook(), nbPop.addNode.parent);
+  n.title = name; touch(n); persist(); nbPopClose(); nbRerender();
+  toast(`${kind === 'page' ? 'Page' : 'Chapitre'} « ${name || 'sans nom'} » ajouté${kind === 'page' ? 'e' : ''}.`);
+});
+
+/* glisser un module (mode arranger) */
+let nbMDrag = null;
+document.addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-nbmgrab]'); if (!g) return;
+  e.preventDefault();
+  const mod = g.closest('.nbmod'), r = mod.getBoundingClientRect();
+  const ghost = mod.cloneNode(true); ghost.classList.add('nbghost');
+  Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: Math.min(r.height, 220) + 'px', overflow: 'hidden', pointerEvents: 'none', zIndex: 50 });
+  document.body.appendChild(ghost); mod.classList.add('nbmoving');
+  nbMDrag = { id: g.dataset.nbmgrab, mod, ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, target: null, pid: e.pointerId };
+  g.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+  if (!nbMDrag || e.pointerId !== nbMDrag.pid) return;
+  Object.assign(nbMDrag.ghost.style, { left: (e.clientX - nbMDrag.dx) + 'px', top: (e.clientY - nbMDrag.dy) + 'px' });
+  $$('.nbmod', view).forEach(x => x.classList.remove('nb-left', 'nb-right'));
+  const over = document.elementFromPoint(e.clientX, e.clientY), m = over && over.closest('.nbmod[data-nbmod]');
+  nbMDrag.target = null;
+  if (!m || m === nbMDrag.mod) return;
+  const r = m.getBoundingClientRect(), side = e.clientX < r.left + r.width / 2 ? 'left' : 'right';
+  m.classList.add('nb-' + side); nbMDrag.target = { id: m.dataset.nbmod, side };
+});
+function nbMDragEnd(e) {
+  if (!nbMDrag || e.pointerId !== nbMDrag.pid) return;
+  const d = nbMDrag; nbMDrag = null; d.ghost.remove(); d.mod.classList.remove('nbmoving');
+  $$('.nbmod', view).forEach(x => x.classList.remove('nb-left', 'nb-right'));
+  if (!d.target) return;
+  const mods = nbGarde(state.book), from = mods.findIndex(x => x.id === d.id); if (from < 0) return;
+  const [m] = mods.splice(from, 1), to = mods.findIndex(x => x.id === d.target.id);
+  mods.splice(to + (d.target.side === 'right' ? 1 : 0), 0, m);
+  persist(); nbRerender();
+}
+document.addEventListener('pointerup', nbMDragEnd);
+document.addEventListener('pointercancel', nbMDragEnd);
+
+/* + module : on choisit ce qu'il montre */
+function nbAddModHTML(s) {
+  const mods = nbGarde(state.book), have = k => mods.some(m => m.kind === k);
+  let h = `<span class="k">Un module</span><div class="famrow">${Object.entries(NB_MODS).filter(([k]) => !(['sommaire', 'resume', 'recent', 'fav'].includes(k) && have(k))).map(([k, l]) => `<button class="famb" data-nbak="${k}" aria-current="${s.kind === k}">${l}</button>`).join('')}</div>`;
   if (s.kind === 'type') h += `<span class="k2">Le type</span><div class="famrow">${GENRES.map(([k, l]) => `<button class="famb" data-nbatype="${k}">${esc(l)}</button>`).join('')}</div>`;
   if (s.kind === 'media') h += `<div class="famrow"><button class="famb" data-nbamedia="0">Les derniers</button><button class="famb" data-nbamedia="1">Tous</button></div>`;
   if (s.kind === 'tag') {
-    const types = db.tagTypes.filter(t => !t.deleted && (!bookId || t.bookId === bookId));
-    h += `<span class="k2">L’étiquette</span><div class="famrow">${types.map(t => `<button class="famb" data-nbatag="${t.id}" aria-current="${s.tag === t.id}">${esc(t.name)}${state.view === 'home' ? ` <small>${esc((bookById(t.bookId) || {}).title || '')}</small>` : ''}</button>`).join('') || '<span class="hint">Aucune étiquette pour l’instant.</span>'}</div>`;
+    const types = db.tagTypes.filter(t => !t.deleted && t.bookId === state.book);
+    h += `<span class="k2">L’étiquette</span><div class="famrow">${types.map(t => `<button class="famb" data-nbatag="${t.id}" aria-current="${s.tag === t.id}">${esc(t.name)}</button>`).join('') || '<span class="hint">Aucune étiquette dans ce livre.</span>'}</div>`;
     const t = typeById(s.tag);
-    if (t) h += `<span class="k2">La valeur</span><div class="famrow"><button class="famb" data-nbaval="">Toutes</button>${(t.values || []).map(v => `<button class="famb" data-nbaval="${v.id}">${esc(v.label)}</button>`).join('')}</div>`;
+    if (t && (t.values || []).length) h += `<span class="k2">La valeur</span><div class="famrow"><button class="famb" data-nbaval="">Toutes</button>${t.values.map(v => `<button class="famb" data-nbaval="${v.id}">${esc(v.label)}</button>`).join('')}</div>`;
   }
   return h;
 }
-function nbAddPart(p) {
-  const a = nbPop.add; nbDash(a.key).push({ id: uid('pt'), ...p }); persist(); nbPopClose(); rerenderKeepScroll();
+function nbAddMod(m) {
+  const span = { sommaire: 2, resume: 2 }[m.kind] || 3;
+  nbGarde(state.book).push({ id: uid('md'), span, ...m }); persist(); nbPopClose(); nbRerender();
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.add || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
   const s = nbPop.add.step, d = b.dataset;
-  if (d.nbak) { s.kind = d.nbak; if (['recent', 'fav', 'pick'].includes(s.kind)) return nbAddPart({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined }); }
-  else if (d.nbatype) return nbAddPart({ kind: 'type', type: d.nbatype });
-  else if (d.nbamedia) return nbAddPart({ kind: 'media', all: d.nbamedia === '1' });
-  else if (d.nbatag) { s.tag = d.nbatag; const t = typeById(s.tag); if (!t.values || !t.values.length) return nbAddPart({ kind: 'tag', tag: s.tag, val: null }); }
-  else if (d.nbaval != null) return nbAddPart({ kind: 'tag', tag: s.tag, val: d.nbaval || null });
+  if (d.nbak) { s.kind = d.nbak; if (['sommaire', 'resume', 'recent', 'fav', 'pick'].includes(s.kind)) return nbAddMod({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined }); }
+  else if (d.nbatype) return nbAddMod({ kind: 'type', type: d.nbatype });
+  else if (d.nbamedia) return nbAddMod({ kind: 'media', all: d.nbamedia === '1' });
+  else if (d.nbatag) { s.tag = d.nbatag; const t = typeById(s.tag); if (!t.values || !t.values.length) return nbAddMod({ kind: 'tag', tag: s.tag, val: null }); }
+  else if (d.nbaval != null) return nbAddMod({ kind: 'tag', tag: s.tag, val: d.nbaval || null });
   else return;
-  nbPopFill(nbAddPartHTML(s));
+  nbPopFill(nbAddModHTML(s));
 });
 /* « Des notes choisies » : chercher et cocher */
-function nbPickHTML(partId, q) {
-  const key = state.view === 'home' ? '*' : state.book, p = nbDash(key).find(x => x.id === partId); if (!p) return '';
-  const bookId = state.view === 'home' ? null : state.book, nq = String(q).toLowerCase();
-  const list = nbScopeNotes(bookId).filter(n => !nq || noteText(n).toLowerCase().includes(nq)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 30);
+function nbPickHTML(modId, q) {
+  const m = nbGarde(state.book).find(x => x.id === modId); if (!m) return '';
+  const nq = String(q).toLowerCase();
+  const list = nbBookNotes(state.book).filter(n => !nq || noteText(n).toLowerCase().includes(nq)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 30);
   return `<span class="k">Des notes choisies</span><label class="field ink" data-ink="line"><input data-nbpickq value="${esc(q)}" placeholder="Chercher" autocomplete="off"></label>
-    <div class="nbpicks">${list.map(n => `<button class="popt" data-nbpick="${n.id}" aria-current="${(p.ids || []).includes(n.id)}"><span>${esc((noteText(n) || GNAME[kindOf(n)] || 'Note').slice(0, 60))}</span><small>${esc(nbWhere(n))}</small></button>`).join('') || '<p class="hint">Aucune note.</p>'}</div>`;
+    <div class="nbpicks">${list.map(n => `<button class="popt" data-nbpick="${n.id}" aria-current="${(m.ids || []).includes(n.id)}"><span>${esc((noteText(n) || GNAME[kindOf(n)] || 'Note').slice(0, 60))}</span><small>${esc(nbWhere(n))}</small></button>`).join('') || '<p class="hint">Aucune note.</p>'}</div>`;
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.pick || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('[data-nbpick]'); if (!b) return;
-  const key = state.view === 'home' ? '*' : state.book, p = nbDash(key).find(x => x.id === nbPop.pick), id = b.dataset.nbpick;
-  p.ids = (p.ids || []).includes(id) ? p.ids.filter(x => x !== id) : [...(p.ids || []), id];
+  const m = nbGarde(state.book).find(x => x.id === nbPop.pick), id = b.dataset.nbpick;
+  m.ids = (m.ids || []).includes(id) ? m.ids.filter(x => x !== id) : [...(m.ids || []), id];
   persist(); const q = ($('[data-nbpickq]', nbPop.el) || {}).value || '';
-  rerenderKeepScroll(); const a = $(`[data-nbpickopen="${p.id}"]`, view); if (a) nbPop.anchor = a; nbPopFill(nbPickHTML(p.id, q));
+  nbRerender(); const a = $(`[data-nbpickopen="${m.id}"]`, view); if (a) nbPop.anchor = a; nbPopFill(nbPickHTML(m.id, q));
 });
 document.addEventListener('input', e => {
   if (!nbPop || !nbPop.pick || !e.target.matches('[data-nbpickq]')) return;
@@ -435,27 +545,55 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbpicks { display: grid; gap: 2px; }
 .nbpicks .popt { display: grid; gap: 0; }
 .nbsom { display: grid; margin-top: 6px; }
-.nbrow { display: flex; align-items: baseline; gap: 10px; padding: 7px 4px 7px calc(4px + var(--d) * 24px); border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
-.nbrow.ch .nbt { font-family: var(--f-title); font-size: 19px; }
-.nbrow.pg .nbt { font-style: italic; }
-.nbrow .nbgrip { cursor: grab; touch-action: none; user-select: none; opacity: .4; font-family: var(--f-mono); letter-spacing: -.1em; padding: 0 4px; }
-.nbrow .nbgrip:hover { opacity: .9; }
-.nbrow .nbacts { margin-left: auto; display: flex; gap: 14px; opacity: .55; }
-.nbrow:hover .nbacts { opacity: 1; }
-.nbrow .nbrule { opacity: .6; }
+.nbrow { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 3px 0 3px calc(26px + var(--d) * 18px); border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
+.nbrow .nbgrip { position: absolute; left: calc(var(--d) * 18px); top: 4px; cursor: grab; touch-action: none; user-select: none; font-family: var(--f-mono); font-size: 12px; letter-spacing: -.1em; opacity: 0; transition: opacity .15s; }
+.nbrow .nbacts { display: flex; gap: 12px; align-items: baseline; opacity: 0; transition: opacity .15s; margin-left: 4px; }
+.nbrow:hover .nbgrip, .nbrow:hover .nbacts, .nbrow:focus-within .nbacts { opacity: .6; }
+#app.phone .nbrow .nbgrip, #app.phone .nbrow .nbacts { opacity: .3; }
+.nbrow .nbacts .tlink { font-size: 12px; }
+.nbrow.ch .t { font-family: var(--f-title); font-size: 18px; }
+.nbrow.ch .num { font-family: var(--f-mono); font-size: 11px; opacity: .5; margin-right: 8px; }
+.nbrow.pg .t { font-style: italic; font-size: 15px; opacity: .85; cursor: pointer; }
+.nbrow.pg .t:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.nbrow .t[contenteditable="true"] { outline: none; text-decoration: underline dotted; text-underline-offset: 4px; cursor: text; opacity: 1; }
+.nbrow .lead { flex: 1; min-width: 12px; border-bottom: 1px dotted var(--ink-35, rgba(127,127,127,.45)); transform: translateY(-4px); }
+.nbrow .n { font-family: var(--f-mono); font-size: 11px; opacity: .55; min-width: 1ch; }
+.nbrow .nbrule { opacity: .55; font-size: 9px; }
+.nbtocg { display: grid; gap: 1px; margin-bottom: 6px; }
 .nbrow.nbmoving { opacity: .3; }
 .nbrow.nb-before { border-top-color: currentColor; }
 .nbrow.nb-after { border-bottom-color: currentColor; }
 .nbrow.nb-in { outline: 1px dashed currentColor; outline-offset: -2px; }
-.nbrow.nbend { opacity: .5; }
+.nbrow.nbend { padding-top: 6px; }
+.nbplus { font-family: var(--f-mono); font-size: 14px; line-height: 1; padding: 0 2px; }
+.nbend .nbplus { opacity: .25; }
+.nbend .nbplus:hover { opacity: .8; }
 .nbghost { background: var(--paper); opacity: .9; }
-.nbdash { margin-top: 34px; }
-.nbparts { display: grid; gap: 26px; margin-top: 10px; }
-.nbphead { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
-.nbphead .tlink { opacity: .5; }
-.nbphead .tlink:hover { opacity: 1; }
-.nbaddpart { justify-self: start; }
 .nbrulemeta { margin-top: 2px; }
 .nbgone { margin: 10px 0 24px; }
-.libhead .crumb button { font: inherit; letter-spacing: inherit; text-transform: inherit; position: relative; z-index: 8; pointer-events: auto; cursor: pointer; }
+.nbgardehead { position: relative; max-width: none !important; }
+/* les onglets de l'Atelier passent à la ligne quand la place manque (téléphones étroits) */
+.attabs { flex-wrap: wrap; }
+#app.phone .attabs { gap: 4px 18px; font-size: 17px; }
+.nbgardehead .nbarr { position: absolute; right: 0; top: 4px; width: 26px; height: 26px; display: grid; place-items: center; opacity: .4; }
+.nbgardehead .nbarr:hover, .nbgardehead .nbarr[aria-pressed="true"] { opacity: .9; }
+.nbgardehead .nbarr svg { width: 20px; height: 20px; overflow: visible; }
+.nbgarde { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 34px 40px; align-items: start; margin-top: 26px; max-width: none !important; }
+.nbmod { grid-column: span var(--span, 3); min-width: 0; position: relative; }
+#app.phone .nbgarde { grid-template-columns: 1fr; gap: 28px; }
+#app.phone .nbmod { grid-column: 1 / -1; }
+.nbmhead { display: flex; align-items: baseline; gap: 12px; padding-bottom: 7px; margin-bottom: 14px; border-bottom: 1px solid var(--ink-18, rgba(127,127,127,.25)); min-height: 22px; }
+.nbmhead .nbpickb { margin-left: 6px; opacity: .5; }
+.nbmhead .nbgrab { cursor: grab; touch-action: none; user-select: none; font-family: var(--f-mono); letter-spacing: -.1em; opacity: .6; order: -1; }
+.nbmhead .nbspans { margin-left: auto; display: flex; gap: 10px; }
+.nbmhead .nbspans .famb { font-size: 12px; font-family: var(--f-mono); }
+.nbmhead [data-nbmdel] { opacity: .55; }
+.nbgarde.arr .nbmod[data-nbmod] { outline: 1px dashed var(--ink-35, rgba(127,127,127,.4)); outline-offset: 10px; }
+.nbmod.nbmoving { opacity: .3; }
+.nbmod.nb-left { box-shadow: -3px 0 0 currentColor; }
+.nbmod.nb-right { box-shadow: 3px 0 0 currentColor; }
+.nbmadd { min-height: 90px; display: grid; place-items: center; font-family: var(--f-mono); font-size: 12px; letter-spacing: .1em; opacity: .55; outline: 1px dashed var(--ink-35, rgba(127,127,127,.4)); outline-offset: 10px; }
+.nbmadd:hover { opacity: 1; }
+.nbmbody .mosaic { margin-top: 0; }
+.nbmbody .bkresume { min-height: 1.6em; }
 </style>`);
