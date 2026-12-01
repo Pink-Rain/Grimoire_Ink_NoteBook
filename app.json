@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Note Book",
+    "slug": "grimoire-note-book",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "package": "com.pinkrain.grimoire.notebook",
+      "allowBackup": true,
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
+    },
+    "web": {
+      "name": "Grimoire - Note Book",
+      "shortName": "Note Book",
+      "lang": "fr"
+    },
+    "plugins": [
+      "./plugins/withReleaseSigning.js"
+    ]
+  }
+}

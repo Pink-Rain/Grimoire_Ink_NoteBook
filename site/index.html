@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grimoire - Note Book</title>
+    <meta name="description" content="Note Book, de la suite Grimoire : des livres pour tes notes, avec chapitres, sous-chapitres, pages et post-it. Pour Windows et Android. Gratuit, sans publicité, tes notes restent à toi." />
+    <meta name="theme-color" content="#fbfbf8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e0e0f" media="(prefers-color-scheme: dark)" />
+    <meta property="og:title" content="Grimoire - Note Book" />
+    <meta property="og:description" content="Des livres pour tes notes, qui poussent à ta façon." />
+    <link rel="preload" href="fonts/IMFellEnglish-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body data-release="__RELEASE__">
+    <svg class="poussiere" aria-hidden="true"></svg>
+    <main>
+      <!-- En-tête -->
+      <header class="hero">
+        <div>
+          <p class="suite">GRIMOIRE</p>
+          <h1>Note Book</h1>
+          <p class="tagline">Des livres pour tes notes : des chapitres, des sous-chapitres aussi loin que tu veux, des pages et des post-it.</p>
+          <p class="go">
+            <a href="#telecharger">Télécharger</a>
+            <a href="#decouvrir">Découvrir</a>
+          </p>
+          <p class="meta mono faint">Gratuit · sans publicité · Windows et Android · en préparation</p>
+        </div>
+        <div class="shelf" aria-label="Deux livres de la bibliothèque, chacun dessiné en sceau d’encre">
+          <figure class="book b1" data-book="b1"><figcaption>La Marée basse</figcaption></figure>
+          <figure class="book b2" data-book="b2"><figcaption>Jardin</figcaption></figure>
+        </div>
+      </header>
+
+      <!-- Les livres -->
+      <section id="decouvrir" class="part">
+        <h2>Des livres à ta façon</h2>
+        <p class="lead">Un livre se divise en chapitres, un chapitre en sous-chapitres, aussi loin que tu veux. Dans les pages, des post-it, qui gardent tout ce que tu y mets.</p>
+        <div class="cols">
+          <div>
+            <h3>Les post-it</h3>
+            <p>Des contours et des fonds tracés à la main, des autocollants à glisser, tourner et agrandir. Les presets retrouvent un style en un geste.</p>
+          </div>
+          <div>
+            <h3>Les étiquettes</h3>
+            <p>Texte, choix, nombre, note, case, date, lien… Un type déclaré sur un livre ou un chapitre vaut pour tout ce qu’il contient.</p>
+          </div>
+          <div>
+            <h3>Un seul brouillon</h3>
+            <p>Pensé pour les personnes TDAH et autistes : un seul brouillon, plutôt qu’un tas de brouillons en vrac. Et une corbeille, pour ce qui part.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Le sceau -->
+      <section class="part seal-part">
+        <div>
+          <h2>Chaque livre est un sceau</h2>
+          <p>Dans la bibliothèque, pas de couvertures : chaque livre est un sceau d’encre, dessiné d’après ce qu’il contient. Il grandit avec lui, et ne ressemble qu’à lui.</p>
+          <ul class="legend">
+            <li>un anneau par chapitre ;</li>
+            <li>plus un chapitre a de pages, plus l’anneau suivant s’écarte ;</li>
+            <li>les post-it font les fuseaux et les traits ;</li>
+            <li>les sous-chapitres font le voile.</li>
+          </ul>
+        </div>
+        <div class="growth" aria-label="Le même livre avec un, deux puis quatre chapitres"></div>
+      </section>
+
+      <div class="part pair">
+      <!-- Le calme -->
+      <section class="part">
+        <h2>Le calme</h2>
+        <p class="lead">Rien n’est affiché en permanence. Du noir, du blanc, de l’encre, et un trait tracé à la main qui reste vivant : chaque élément a son propre tirage, qui ne change plus.</p>
+        <p>Les thèmes Papier et Nuit, et Café, encore en essai. L’encre s’anime, et s’arrête si tu préfères.</p>
+      </section>
+
+      <!-- Les données -->
+      <section class="part">
+        <h2>Tes notes restent à toi</h2>
+        <p>Pas de serveur, pas de compte à créer, pas de publicité. Tes livres sont enregistrés sur ton appareil.</p>
+        <p>Si tu le veux, ton PC et ton téléphone se synchronisent par ton propre Google Drive, dans un dossier caché réservé à Note Book : l’app ne voit pas tes autres fichiers. <a href="confidentialite.html">Politique de confidentialité</a></p>
+      </section>
+      </div>
+
+      <!-- Télécharger -->
+      <section id="telecharger" class="part">
+        <h2>Télécharger</h2>
+        <p>Note Book est en cours de fabrication. Les versions publiées ici servent pour l’instant aux tests.</p>
+        <p class="dl-none if-none">Pas encore de version à télécharger.</p>
+        <div class="dl-grid if-release">
+          <div>
+            <h3>Windows</h3>
+            <p class="mono faint">version __VERSION__ · .exe</p>
+            <a class="dl-link" href="https://github.com/__REPO__/releases/latest/download/Grimoire-Note-Book-Setup-__VERSION__.exe">Télécharger pour Windows</a>
+            <ol>
+              <li>Ouvre le fichier téléchargé.</li>
+              <li>Si Windows affiche « Windows a protégé votre ordinateur » : « Informations complémentaires », puis « Exécuter quand même ». L’app n’est pas signée (la signature est payante).</li>
+              <li>Ensuite, Note Book se met à jour toute seule.</li>
+            </ol>
+          </div>
+          <div>
+            <h3>Android</h3>
+            <p class="mono faint">version __VERSION__ · .apk</p>
+            <a class="dl-link" href="https://github.com/__REPO__/releases/latest/download/Grimoire-Note-Book-__VERSION__.apk">Télécharger pour Android</a>
+            <ol>
+              <li>Ouvre ce lien sur le téléphone, puis ouvre le fichier téléchargé.</li>
+              <li>Android demande d’autoriser l’installation depuis ton navigateur : autorise-la, une seule fois.</li>
+              <li>Quand une nouvelle version sort, l’app la propose ; Android demande seulement de confirmer.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="mono faint">
+      <span class="grow">Grimoire · Note Book</span>
+      <a href="nouveautes.html">Nouveautés</a>
+      <a href="confidentialite.html">Confidentialité</a>
+      <a href="https://pink-rain.github.io/Grimoire_Dream_Map/">Dream Map, de la même suite</a>
+    </footer>
+
+    <script src="sceau.js"></script>
+    <script src="page.js"></script>
+  </body>
+</html>

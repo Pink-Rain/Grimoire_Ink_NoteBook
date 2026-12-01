@@ -1,0 +1,51 @@
+# Met en ligne la page de présentation (GitHub Pages) quand seule la page change,
+# sans refabriquer l'app. Chaque nouvelle version de l'app met aussi la page à jour (voir build.yml).
+name: Page de présentation
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'scripts/build-site.mjs', 'src/data/changelog.json', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      # La dernière version publiée (s'il y en a une) : c'est elle que la page propose de télécharger.
+      - id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=""
+          if gh api "repos/${{ github.repository }}/releases/latest" > "$RUNNER_TEMP/rel.json" 2>/dev/null; then
+            V=$(node -p "require(process.env.RUNNER_TEMP + '/rel.json').tag_name || ''")
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+      - name: Préparer la page
+        run: node scripts/build-site.mjs _site "${{ github.repository }}" "${{ steps.rel.outputs.version }}"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          name: github-pages-site-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: sleep 20
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-site-${{ github.run_id }}-${{ github.run_attempt }}

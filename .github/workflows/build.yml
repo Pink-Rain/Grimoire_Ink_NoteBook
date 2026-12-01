@@ -1,0 +1,156 @@
+# Fabrique l'installateur PC (.exe) et l'APK Android, les publie dans « Releases »,
+# puis met à jour la page de présentation (GitHub Pages).
+# Se lance à chaque mise à jour de main, quand le message du commit contient [build],
+# ou à la main depuis l'onglet « Actions ».
+# Sur une branche de test (claude/...), la version publiée est une « préversion » : les apps installées l'ignorent.
+name: Build
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    # Un changement de la page seule ne refabrique pas l'app (voir site.yml).
+    paths-ignore: ['site/**', 'scripts/build-site.mjs', '.github/workflows/site.yml', 'docs/**', '*.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[build]')
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - id: v
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo export -p web --output-dir dist
+      - name: Installateur Windows
+        working-directory: desktop
+        run: |
+          npm ci
+          npx electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=${{ needs.check.outputs.version }}"
+      # Mise à jour légère de l'app PC (sans réinstaller) : web-<version>.gz + web-update.json, à côté de l'installateur
+      # (tous les fichiers dans le même dossier, sinon la publication les range dans des sous-dossiers).
+      - run: node scripts/pack-web.mjs dist desktop/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          # latest.yml + .blockmap : utilisés par la mise à jour automatique de l'app PC.
+          path: |
+            desktop/release/*.exe
+            desktop/release/*.exe.blockmap
+            desktop/release/latest.yml
+            desktop/release/web-*.gz
+            desktop/release/web-update.json
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install --clean
+      # La clé de signature de Note Book (secrets GitHub, jamais dans le dépôt). Toujours la même :
+      # un téléphone refuse une mise à jour signée par une autre clé. Sans elle, on s'arrête plutôt que de
+      # publier un APK qui ne pourrait pas mettre à jour les autres.
+      - name: Clé de signature Android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::Secrets ANDROID_KEYSTORE_BASE64 et ANDROID_KEYSTORE_PASSWORD manquants (voir docs/MISE-EN-PLACE.md)."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/notebook.jks"
+          echo "NOTEBOOK_KEYSTORE=$RUNNER_TEMP/notebook.jks" >> "$GITHUB_ENV"
+          echo "NOTEBOOK_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+      - name: APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Vérifier la signature
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs "$APK" | tee certs.txt
+          if grep -qi "CN=Android Debug" certs.txt; then echo "::error::APK signé avec la clé de test."; exit 1; fi
+          mv "$APK" "Grimoire-Note-Book-${{ needs.check.outputs.version }}.apk"
+          rm -f "$RUNNER_TEMP/notebook.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: '*.apk'
+
+  release:
+    needs: [check, windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.check.outputs.version }}
+          name: Grimoire - Note Book ${{ needs.check.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          # La version de main est toujours « la dernière » (les apps y cherchent les mises à jour), même si une
+          # fabrication de test sur une branche a créé l'étiquette avant elle.
+          make_latest: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
+          overwrite_files: true
+          files: out/*
+          body: |
+            **PC (Windows)** : télécharge `Grimoire-Note-Book-Setup-${{ needs.check.outputs.version }}.exe` et lance-le.
+            **Téléphone (Android)** : télécharge `Grimoire-Note-Book-${{ needs.check.outputs.version }}.apk` sur le téléphone et ouvre-le.
+
+  # Page de présentation : https://pink-rain.github.io/Grimoire_Ink_NoteBook/ (seulement depuis main).
+  pages:
+    needs: [check, release]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Préparer la page (numéro de version et liens de téléchargement)
+        run: node scripts/build-site.mjs _site "${{ github.repository }}" "${{ needs.check.outputs.version }}"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
+      # GitHub met parfois quelques secondes à voir le paquet qu'on vient d'envoyer.
+      - run: sleep 20
+      - id: deploy
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
