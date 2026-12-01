@@ -63,7 +63,7 @@ Les plateformes :
 
 ## Le nom
 
-« Grimoire Ink Notebook » (avant la 0.3.0 : « Grimoire - Note Book »). Le dossier des données PC garde l'ancien nom
+« Grimoire Ink Notebook » (avant la 0.3.0 : « Grimoire - Note Book ») ; sous l'icône du téléphone, seulement « Ink Notebook » (Grimoire est le nom de la suite). Le dossier des données PC garde l'ancien nom
 (`app.setPath('userData', …'Grimoire - Note Book')` dans desktop/main.js) : ne jamais le changer, sinon les livres
 disparaissent. `desktop/installer.nsh` retire les anciens raccourcis. Identifiants inchangés :
 `com.pinkrain.grimoire.notebook`, projet Google « Grimoire Note Book ». Icône : `assets/icone/` (pile de notes, Nuit),

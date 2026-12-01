@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-01",
+    "changes": [
+      "Sur le téléphone, l’app s’appelle Ink Notebook : Grimoire est le nom de la suite."
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-01",
     "changes": [
