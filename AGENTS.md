@@ -2,6 +2,10 @@
 
 La personne dirige le projet et décide de tout ce qui touche au design et aux fonctions. Elle tient un document
 de passation (hors dépôt) avec les décisions de design ; la maquette validée est un artefact claude.ai.
+- Maquette de l'app : https://claude.ai/artifact/4ZfRqhQYHPnNbXPTPeN2yo (recopiée dans `maquette/`, identique au 1er déc. 2026)
+- Design (planches) : https://claude.ai/artifact/EtQ7BVkJg9NcZJ2i4GBLnN (ne pas y toucher sans demande)
+- Depuis la 0.4.0, l'app est en avance sur la maquette et sur la passation : ce qui est ajouté vit dans `app/` et
+  dans les retouches de `scripts/port-maquette.mjs`. En cas de doute, le code du dépôt fait foi.
 Langue du projet : français (code commenté en français, textes de l'app en français).
 
 ## Comment l'app est faite (depuis la 0.2.0)
