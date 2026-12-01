@@ -93,7 +93,8 @@ function apply(text, patches, where) {
   return text;
 }
 
-const html = readFileSync(path.join(SRC, 'index.html'), 'utf8');
+/* fins de ligne Unix, quel que soit le système (sous Windows, git peut les changer) */
+const html = readFileSync(path.join(SRC, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 const at = html.indexOf('<script>');
 const end = html.indexOf('</script>', at);
 if (at < 0 || end < 0 || html.indexOf('<script>', at + 1) >= 0) throw new Error('index.html : le script principal de la maquette est introuvable (ou il y en a plusieurs).');
