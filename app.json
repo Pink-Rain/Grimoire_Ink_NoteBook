@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Note Book",
+    "name": "Grimoire Ink Notebook",
     "slug": "grimoire-note-book",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -16,14 +16,15 @@
       "backgroundColor": "#0e0e0f"
     },
     "web": {
-      "name": "Grimoire - Note Book",
-      "shortName": "Note Book",
+      "name": "Grimoire Ink Notebook",
+      "shortName": "Ink Notebook",
       "lang": "fr"
     },
     "plugins": [
       "./plugins/withReleaseSigning.js",
       "./plugins/withWebAssets.js",
-      "./plugins/withBackupRules.js"
+      "./plugins/withBackupRules.js",
+      "./plugins/withAppIcon.js"
     ]
   }
 }

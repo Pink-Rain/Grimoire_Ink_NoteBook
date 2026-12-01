@@ -42,14 +42,15 @@ writeFileSync(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Nouveautés — Grimoire - Note Book</title>
+    <title>Nouveautés — Grimoire Ink Notebook</title>
+    <link rel="icon" href="favicon.png" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <main class="doc">
-      <a class="back" href="./">← Note Book</a>
+      <a class="back" href="./">← Ink Notebook</a>
       <h1>Nouveautés</h1>
-      <p>L’historique des versions de Note Book, de la plus récente à la plus ancienne.</p>
+      <p>L’historique des versions de Ink Notebook, de la plus récente à la plus ancienne.</p>
 ${entries}
     </main>
   </body>

@@ -1,5 +1,5 @@
 /**
- * Note Book sur Android : l'app (dossier web/, fabriqué depuis la maquette) dans une WebView.
+ * Ink Notebook sur Android : l'app (dossier web/, fabriqué depuis la maquette) dans une WebView.
  * Ce fichier s'occupe de ce que la page ne sait pas faire seule : enregistrer dans les fichiers de l'app
  * (src/android/storage.ts), la connexion Google (src/android/google.ts), les mises à jour
  * (src/platform/updates.ts), le bouton Retour, et l'enregistrement quand l'app passe en arrière-plan.
@@ -16,10 +16,10 @@ import { bridgeScript } from './android/bridge';
 import { openFile } from './android/files';
 import * as google from './android/google';
 import * as store from './android/storage';
-import { APP_VERSION, checkForUpdates, installUpdate, useUpdateState } from './platform/updates';
+import { currentWeb } from './android/live';
+import { checkForUpdates, installUpdate, onApplyLight, setWebVersion, useUpdateState } from './platform/updates';
 
 const PAPER = { light: '#fbfbf8', dark: '#0e0e0f' };
-const START = 'file:///android_asset/web/index.html';
 
 type Ops = Record<string, (...args: any[]) => unknown>;
 
@@ -30,6 +30,27 @@ export default function App() {
   const [chrome, setChrome] = useState({ bg: scheme === 'light' ? PAPER.light : PAPER.dark, dark: scheme !== 'light' });
 
   const inject = useCallback((js: string) => web.current?.injectJavaScript(`try{${js}}catch(e){};true;`), []);
+  // l'intérieur de l'app : celui de l'APK, ou une mise à jour légère plus récente (src/android/live.ts)
+  const [start, setStart] = useState<{ uri: string; version: string } | null>(null);
+  useEffect(() => {
+    currentWeb().then((w) => {
+      setWebVersion(w.version);
+      setStart(w);
+    });
+  }, []);
+  // « Recharger » : la page finit d'enregistrer, puis on charge la nouvelle version, sans fermer l'app
+  const afterPause = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    onApplyLight((uri, version) => {
+      const go = () => {
+        afterPause.current = null;
+        setStart({ uri, version });
+      };
+      afterPause.current = go;
+      inject(`window.NBAndroid && NBAndroid._event('pause')`);
+      setTimeout(() => afterPause.current === go && go(), 2500);
+    });
+  }, [inject]);
 
   // l'état des mises à jour, transmis à la page (Réglages)
   useEffect(() => {
@@ -71,7 +92,10 @@ export default function App() {
     chrome: (c: { bg: string; dark: boolean }) => setChrome(c),
     openFile: (name: string, mime: string, data: string) => openFile(name, mime, data),
     exit: () => BackHandler.exitApp(),
-    paused: () => null,
+    paused: () => {
+      afterPause.current?.();
+      return null;
+    },
   };
 
   const onMessage = async (e: WebViewMessageEvent) => {
@@ -91,16 +115,18 @@ export default function App() {
     }
   };
 
+  if (!start) return <SafeAreaProvider><SafeAreaView style={[styles.root, { backgroundColor: chrome.bg }]} /></SafeAreaProvider>;
   return (
     <SafeAreaProvider>
       <SafeAreaView style={[styles.root, { backgroundColor: chrome.bg }]} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style={chrome.dark ? 'light' : 'dark'} />
         <WebView
           ref={web as never}
-          source={{ uri: START }}
+          key={start.uri}
+          source={{ uri: start.uri }}
           style={{ backgroundColor: chrome.bg }}
           originWhitelist={['*']}
-          injectedJavaScriptBeforeContentLoaded={bridgeScript(APP_VERSION)}
+          injectedJavaScriptBeforeContentLoaded={bridgeScript(start.version)}
           onMessage={onMessage}
           onLoadEnd={() => inject(`window.NBAndroid && NBAndroid._event('update', ${JSON.stringify(update)})`)}
           javaScriptEnabled

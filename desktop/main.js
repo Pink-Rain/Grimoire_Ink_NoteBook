@@ -1,4 +1,4 @@
-// Application PC de Grimoire - Note Book (Electron).
+// Application PC de Grimoire Ink Notebook (Electron).
 // Elle affiche la version web de l'app (dossier dist/) et s'occupe de ce qu'une page web ne sait pas faire :
 // - une seule fenêtre, dont la taille et la place sont mémorisées ;
 // - avant de fermer, on laisse l'app finir d'enregistrer ;
@@ -19,9 +19,12 @@ const OWNER = 'Pink-Rain';
 const REPO = 'Grimoire_Ink_NoteBook';
 const DEFAULT_SIZE = { width: 1200, height: 800 };
 const PAPER = { light: '#fbfbf8', dark: '#0e0e0f' };
-app.setName('Grimoire - Note Book');
+app.setName('Grimoire Ink Notebook');
+// Le dossier des données garde son nom d'origine (de la 0.1.0 et 0.2.0, quand l'app s'appelait « Grimoire - Note Book ») :
+// changer de nom ne doit jamais faire perdre les livres. À ne pas modifier.
+app.setPath('userData', path.join(app.getPath('appData'), 'Grimoire - Note Book'));
 
-// Une seule fenêtre Note Book ouverte à la fois.
+// Une seule fenêtre Ink Notebook ouverte à la fois.
 if (!app.requestSingleInstanceLock()) {
   app.quit();
   process.exit(0);
@@ -118,7 +121,8 @@ function createWindow() {
     minWidth: 360,
     minHeight: 480,
     backgroundColor: nativeTheme.shouldUseDarkColors ? PAPER.dark : PAPER.light,
-    title: 'Grimoire - Note Book',
+    title: 'Grimoire Ink Notebook',
+    icon: path.join(__dirname, 'icon.png'),
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -253,6 +257,8 @@ async function checkLight() {
   fs.rmSync(final, { recursive: true, force: true });
   fs.renameSync(tmp, final);
   pendingLight = { version: m.version, shell: m.shell || 1 };
+  // déjà retenue pour le prochain lancement : si on ne recharge pas tout de suite, elle s'appliquera à la prochaine ouverture
+  fs.writeFileSync(path.join(liveDir(), 'version.json'), JSON.stringify(pendingLight));
   sendUpdate({ status: 'ready', version: m.version, light: true });
   return 'ready';
 }
@@ -370,7 +376,7 @@ ipcMain.handle('nb:media-list', () => { try { return fs.readdirSync(mediaDir()).
 ipcMain.handle('nb:open-file', async (_e, name, data) => {
   const m = /^data:[^;,]*(;base64)?,(.*)$/s.exec(String(data || ''));
   if (!m) throw new Error('Fichier illisible');
-  const dir = path.join(app.getPath('temp'), 'Note Book');
+  const dir = path.join(app.getPath('temp'), 'Ink Notebook');
   fs.mkdirSync(dir, { recursive: true });
   const safe = String(name || 'fichier').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120) || 'fichier';
   const file = path.join(dir, safe);

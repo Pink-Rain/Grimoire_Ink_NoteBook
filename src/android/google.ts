@@ -1,6 +1,6 @@
 /**
  * Android : connexion Google native (module @react-native-google-signin/google-signin), comme Dream Map.
- * Google reconnaît l'app grâce au client OAuth « Android » du projet Google Cloud « Grimoire Note Book »
+ * Google reconnaît l'app grâce au client OAuth « Android » du projet Google Cloud « Grimoire Ink Notebook »
  * (paquet com.pinkrain.grimoire.notebook + empreinte SHA-1 de la clé qui signe l'APK).
  * Accès demandé : seulement le dossier caché de l'app dans le Drive (drive.appdata).
  */

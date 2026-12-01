@@ -1,5 +1,5 @@
 /**
- * Android : les données de Note Book dans les fichiers privés de l'app.
+ * Android : les données de Ink Notebook dans les fichiers privés de l'app.
  * notebook/data.json (le texte des livres) et notebook/media/<clé>.txt (un fichier par média). Voir app/host.js.
  */
 import * as FS from 'expo-file-system/legacy';

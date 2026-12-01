@@ -127,11 +127,11 @@ function signIn(onBrowserReturn) {
         onBrowserReturn && onBrowserReturn();
       };
       if (url.searchParams.get('state') !== state) {
-        reply('Lien invalide', 'Recommence la connexion depuis Note Book.');
+        reply('Lien invalide', 'Recommence la connexion depuis Ink Notebook.');
         return;
       }
       if (url.searchParams.get('error')) {
-        reply('Connexion annulée', 'Tu peux fermer cette page et revenir dans Note Book.');
+        reply('Connexion annulée', 'Tu peux fermer cette page et revenir dans Ink Notebook.');
         finish(new Error('Connexion annulée.'));
         return;
       }
@@ -146,7 +146,7 @@ function signIn(onBrowserReturn) {
         session = { refreshToken: t.refresh_token, email: '', accessToken: t.access_token, expiresAt: Date.now() + (t.expires_in || 3600) * 1000 };
         session.email = await fetchEmail().catch(() => '');
         saveSession();
-        reply('Connexion réussie', 'Tu peux fermer cette page et revenir dans Note Book.');
+        reply('Connexion réussie', 'Tu peux fermer cette page et revenir dans Ink Notebook.');
         finish(null, { email: session.email });
       } catch (e) {
         reply('Connexion impossible', String(e.message || e));

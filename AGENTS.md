@@ -53,8 +53,21 @@ Les plateformes :
   **Augmenter `notebookShell`** dès qu'on modifie `desktop/main.js`, `preload.js` ou les dépendances Electron.
   Ordre du redémarrage (appris sur Dream Map) : enregistrer (`flushRenderer`) → `allowClose = true` →
   `quitAndInstall(true, true)`. Journal : `userData/update.log`. Test local : `NOTEBOOK_TEST_UPDATES=<url>/`.
-- **Android** (`src/platform/updates.ts`, `apk.android.ts`) : l'app lit `releases/latest` sur l'API GitHub,
-  télécharge l'APK dans son cache et ouvre l'installation Android (confirmation obligatoire hors Play Store).
+- **Android** (`src/platform/updates.ts`, `src/android/live.ts`) : d'abord la **mise à jour légère**, avec les mêmes
+  fichiers que le PC : l'intérieur de l'app est écrit dans `documentDirectory/web-live/<version>/` et la WebView se
+  recharge dessus (« Recharger ») ; sinon elle s'applique au prochain lancement. Les dessins restent ceux de l'APK
+  (le pont redirige `encre/` et `menu/illustrations/` vers `file:///android_asset/web/`). Si la version demande un
+  nouvel APK (`nbAndroidShell` dans package.json, à **augmenter dès qu'on modifie src/, app.json, plugins/ ou une
+  dépendance native**, ou d'autres dessins), l'APK est téléchargé dans le cache de l'app puis Android demande
+  confirmation ; les APK sont effacés au lancement suivant.
+
+## Le nom
+
+« Grimoire Ink Notebook » (avant la 0.3.0 : « Grimoire - Note Book »). Le dossier des données PC garde l'ancien nom
+(`app.setPath('userData', …'Grimoire - Note Book')` dans desktop/main.js) : ne jamais le changer, sinon les livres
+disparaissent. `desktop/installer.nsh` retire les anciens raccourcis. Identifiants inchangés :
+`com.pinkrain.grimoire.notebook`, projet Google « Grimoire Note Book ». Icône : `assets/icone/` (pile de notes, Nuit),
+posée par `plugins/withAppIcon.js` (Android) et `desktop/icon.ico` / `icon.png` (PC).
 
 ## Signature Android
 

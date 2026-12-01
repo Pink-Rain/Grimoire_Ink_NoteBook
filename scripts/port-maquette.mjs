@@ -62,6 +62,9 @@ const PATCHES = [
   ['sans aucun livre, le sommaire garde la Corbeille et les Réglages',
     'const b = bookById(state.book) || db.books[0], M = window.NoteBookMenu; if (!M) return;',
     "const b = bookById(state.book) || db.books[0], M = window.NoteBookMenu; if (!M) return;\n  if (!b) { drawer.innerHTML = '<div class=\"mbas\" style=\"top:48px\"><button data-go-trash>Corbeille</button><button data-settings>Réglages</button></div>'; return; }"],
+  ['le nom de l’app : Grimoire Ink Notebook',
+    '<div class="crumb">Grimoire · Note Book</div>',
+    '<div class="crumb">Grimoire · Ink Notebook</div>'],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -81,7 +84,7 @@ body { padding: 0 !important; margin: 0; }
 #stage { display: block !important; }
 #app { height: 100vh !important; height: 100dvh !important; border-top: 0 !important; }
 </style>`],
-  ['le titre de la fenêtre', '<title>Grimoire Note Book</title>', '<title>Note Book</title>'],
+  ['le titre de la fenêtre', '<title>Grimoire Note Book</title>', '<title>Grimoire Ink Notebook</title>'],
 ];
 
 function apply(text, patches, where) {

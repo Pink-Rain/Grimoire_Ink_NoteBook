@@ -1,4 +1,4 @@
-/* Note Book — ce que l'app ajoute à la maquette (chargé juste après elle, voir scripts/port-maquette.mjs).
+/* Ink Notebook — ce que l'app ajoute à la maquette (chargé juste après elle, voir scripts/port-maquette.mjs).
    - un livre neuf ;
    - les vocaux, enregistrés et écoutés pour de vrai ;
    - les Réglages : synchronisation Google Drive et mises à jour ;

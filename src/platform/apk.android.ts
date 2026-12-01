@@ -16,7 +16,7 @@ export async function cleanOldApks(): Promise<void> {
 
 export async function downloadApk(url: string, version: string, onProgress: (ratio: number) => void): Promise<string> {
   await FS.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
-  const dest = `${DIR}grimoire-note-book-${version}.apk`;
+  const dest = `${DIR}grimoire-ink-notebook-${version}.apk`;
   const task = FS.createDownloadResumable(url, dest, {}, (p) => {
     if (p.totalBytesExpectedToWrite > 0) onProgress(p.totalBytesWritten / p.totalBytesExpectedToWrite);
   });

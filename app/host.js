@@ -1,4 +1,4 @@
-/* Note Book — le lien entre l'app (la maquette devenue app) et l'appareil.
+/* Ink Notebook — le lien entre l'app (la maquette devenue app) et l'appareil.
    La maquette gardait tout dans le stockage du navigateur. Dans l'app :
    - les données sont enregistrées dans un fichier de l'appareil (PC : dossier de l'app ; Android : fichiers de l'app) ;
    - les médias (images, vocaux, fichiers) sont rangés à part, un fichier par média, nommé par son empreinte :

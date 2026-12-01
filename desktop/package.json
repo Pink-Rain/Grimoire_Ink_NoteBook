@@ -1,8 +1,8 @@
 {
   "name": "grimoire-note-book-desktop",
-  "productName": "Grimoire - Note Book",
-  "version": "0.2.0",
-  "description": "Grimoire - Note Book (application PC)",
+  "productName": "Grimoire Ink Notebook",
+  "version": "0.3.0",
+  "description": "Grimoire Ink Notebook (application PC)",
   "author": "Grimoire",
   "main": "main.js",
   "private": true,
@@ -12,7 +12,7 @@
   },
   "build": {
     "appId": "com.pinkrain.grimoire.notebook",
-    "productName": "Grimoire - Note Book",
+    "productName": "Grimoire Ink Notebook",
     "directories": {
       "output": "release"
     },
@@ -20,7 +20,8 @@
       "main.js",
       "preload.js",
       "google.js",
-      "package.json"
+      "package.json",
+      "icon.png"
     ],
     "extraResources": [
       {
@@ -34,7 +35,8 @@
     ],
     "win": {
       "target": "nsis",
-      "artifactName": "Grimoire-Note-Book-Setup-${version}.${ext}"
+      "artifactName": "Grimoire-Ink-Notebook-Setup-${version}.${ext}",
+      "icon": "icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -42,8 +44,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Grimoire - Note Book",
-      "language": "1036"
+      "shortcutName": "Grimoire Ink Notebook",
+      "language": "1036",
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "include": "installer.nsh"
     },
     "linux": {
       "target": "dir"
@@ -57,7 +62,7 @@
       }
     ]
   },
-  "notebookShell": 2,
+  "notebookShell": 3,
   "dependencies": {
     "electron-updater": "^6.8.11"
   },

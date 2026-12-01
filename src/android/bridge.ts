@@ -41,6 +41,9 @@ export function bridgeScript(appVersion: string): string {
   window.fetch = function (input, init) {
     var url = typeof input === 'string' ? input : input.url, abs = new URL(url, location.href);
     if (abs.protocol !== 'file:') return f0.apply(this, arguments);
+    /* après une mise à jour légère, les dessins restent ceux de l'APK */
+    var live = abs.href.match(new RegExp('/web-live/[^/]+/((?:encre|menu/illustrations)/.*)$'));
+    if (live) abs = new URL('file:///android_asset/web/' + live[1]);
     return new Promise(function (res, rej) {
       var x = new XMLHttpRequest();
       x.open('GET', abs.href); x.responseType = 'arraybuffer';

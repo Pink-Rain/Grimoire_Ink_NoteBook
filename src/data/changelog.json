@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Le nom de l’app : Grimoire Ink Notebook.",
+      "L’icône de l’app : la pile de notes, sur PC et sur Android.",
+      "Téléphone : les mises à jour se font dans l’app, sans réinstaller ; elle se recharge simplement. Les fichiers de mise à jour sont effacés ensuite.",
+      "PC : une mise à jour téléchargée s’applique d’elle-même à la prochaine ouverture si tu ne recharges pas tout de suite.",
+      "L’écran de démarrage sur Android est noir, comme l’icône."
+    ]
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-01",
     "changes": [

@@ -26,10 +26,10 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npm test
       # la maquette devient l'app : s'arrête si une retouche ne s'applique plus (voir scripts/port-maquette.mjs)
       - run: node scripts/port-maquette.mjs
+      - run: npx tsc --noEmit
+      - run: npm test
       - id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
@@ -80,7 +80,7 @@ jobs:
       - run: npm ci
       - run: node scripts/port-maquette.mjs
       - run: npx expo prebuild --platform android --no-install --clean
-      # La clé de signature de Note Book (secrets GitHub, jamais dans le dépôt). Toujours la même :
+      # La clé de signature de Ink Notebook (secrets GitHub, jamais dans le dépôt). Toujours la même :
       # un téléphone refuse une mise à jour signée par une autre clé. Sans elle, on s'arrête plutôt que de
       # publier un APK qui ne pourrait pas mettre à jour les autres.
       - name: Clé de signature Android
@@ -104,7 +104,7 @@ jobs:
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$SIGNER" verify --print-certs "$APK" | tee certs.txt
           if grep -qi "CN=Android Debug" certs.txt; then echo "::error::APK signé avec la clé de test."; exit 1; fi
-          mv "$APK" "Grimoire-Note-Book-${{ needs.check.outputs.version }}.apk"
+          mv "$APK" "Grimoire-Ink-Notebook-${{ needs.check.outputs.version }}.apk"
           rm -f "$RUNNER_TEMP/notebook.jks"
       - uses: actions/upload-artifact@v4
         with:
@@ -120,7 +120,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ needs.check.outputs.version }}
-          name: Grimoire - Note Book ${{ needs.check.outputs.version }}
+          name: Grimoire Ink Notebook ${{ needs.check.outputs.version }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ github.ref != 'refs/heads/main' }}
           # La version de main est toujours « la dernière » (les apps y cherchent les mises à jour), même si une
@@ -129,8 +129,8 @@ jobs:
           overwrite_files: true
           files: out/*
           body: |
-            **PC (Windows)** : télécharge `Grimoire-Note-Book-Setup-${{ needs.check.outputs.version }}.exe` et lance-le.
-            **Téléphone (Android)** : télécharge `Grimoire-Note-Book-${{ needs.check.outputs.version }}.apk` sur le téléphone et ouvre-le.
+            **PC (Windows)** : télécharge `Grimoire-Ink-Notebook-Setup-${{ needs.check.outputs.version }}.exe` et lance-le.
+            **Téléphone (Android)** : télécharge `Grimoire-Ink-Notebook-${{ needs.check.outputs.version }}.apk` sur le téléphone et ouvre-le.
 
   # Page de présentation : https://pink-rain.github.io/Grimoire_Ink_NoteBook/ (seulement depuis main).
   pages:

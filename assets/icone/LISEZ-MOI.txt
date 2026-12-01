@@ -1,0 +1,24 @@
+Note Book — l'icône de l'app : la pile de post-it
+=================================================
+
+Une pile de post-it gravés au burin, un peu de travers ; celui du dessus, écrit, soulève son coin.
+Version par défaut : Nuit (encre blanche sur noir). La même en Papier est dans variante-papier/.
+Aux petites tailles (48 px et moins), une version simplifiée : trois feuilles en traits épais, le coin replié en noir.
+
+PC (Windows) — icône ronde, fond transparent autour du disque
+  pc/icone.ico          l'icône de l'exécutable : 16, 20, 24, 32, 40, 48, 64, 96, 128 et 256 px dans un seul fichier
+  pc/png/icone-*.png    les mêmes en PNG, plus 512 et 1024 (pour Electron, electron-builder, l'installeur…)
+
+Téléphone (Android)
+  android/res/…         à copier tel quel dans app/src/main/res/ (remplace les ic_launcher existants)
+    mipmap-anydpi-v26/  l'icône adaptative (Android 8+) : fond uni + sceau au premier plan + version monochrome
+                        (icônes à thème d'Android 13+)
+    mipmap-*dpi/        ic_launcher_foreground et ic_launcher_monochrome (108 dp, le sceau tient dans la zone sûre),
+                        et les anciennes icônes ic_launcher (carré arrondi) et ic_launcher_round (rond) pour Android 7 et avant
+    values/             la couleur du fond
+  android/play-store-512.png   l'icône de la fiche Play Store (carré plein : Google arrondit lui-même)
+
+Sources
+  sources/*.svg         les dessins vectoriels (rond, rond simplifié, carré, pile seule sur fond transparent)
+
+Généré par le moteur d'encre (dépôt ClaudeIcones, moteur/icone/, motif « pile »).
