@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-01",
+    "changes": [
+      "Le bouton qui retourne une note recto/verso passe dans le coin en haut à gauche : il ne tombe plus sur les tampons."
+    ]
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-01",
     "changes": [

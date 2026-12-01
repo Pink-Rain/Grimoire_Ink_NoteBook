@@ -83,6 +83,8 @@ body { padding: 0 !important; margin: 0; }
 #bench { display: none !important; }
 #stage { display: block !important; }
 #app { height: 100vh !important; height: 100dvh !important; border-top: 0 !important; }
+/* le bouton qui retourne une note recto/verso : dans le coin en haut à gauche (en bas à droite, c’est la place des tampons ; en haut à droite, celle de l’épinglé) */
+.note .flipb { right: auto !important; bottom: auto !important; left: 5px !important; top: 4px !important; }
 </style>`],
   ['le titre de la fenêtre', '<title>Grimoire Note Book</title>', '<title>Grimoire Ink Notebook</title>'],
 ];
