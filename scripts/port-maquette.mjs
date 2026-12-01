@@ -77,6 +77,12 @@ const PATCHES = [
   ['une page montre aussi ses notes miroir',
     'const book = bookById(pg.bookId), path = pathOf(pg.id), ns = notesOf(pg.id);',
     'const book = bookById(pg.bookId), path = pathOf(pg.id), ns = nbPageNotes(pg);'],
+  ['une étiquette Case à cocher se dessine en case (sur la note)',
+    'if (val) g[vis].push({ name, val: String(val) });',
+    "if (t && t.kind === 'case') { g[vis].push({ name, val: tg.v ? 'oui' : 'non', html: nbCaseHTML(!!tg.v, note.seed) }); return; }\n    if (val) g[vis].push({ name, val: String(val) });"],
+  ['une étiquette Case à cocher se dessine en case (formulaire)',
+    "ed = `<button class=\"popt\" data-tagcase aria-current=\"${!!v}\">${v ? 'Oui' : 'Non'}</button>`; break;",
+    "ed = `<button class=\"popt nbcasebtn\" data-tagcase aria-current=\"${!!v}\" aria-label=\"${v ? 'Cochée' : 'Pas cochée'}\">${nbCaseHTML(!!v, 7)}</button>`; break;"],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -101,6 +107,15 @@ body { padding: 0 !important; margin: 0; }
   ['le titre de la fenêtre', '<title>Grimoire Note Book</title>', '<title>Grimoire Ink Notebook</title>'],
 ];
 
+/* dans tagParts (les visuels d'étiquettes), chaque valeur montre son dessin s'il y en a un (la case) */
+const FN_PATCHES = [
+  ['les visuels d’étiquettes montrent la case dessinée', (c) => {
+    const a = c.indexOf('function tagParts(note) {'), b = c.indexOf('\n}\n', a);
+    if (a < 0 || b < 0) return c;
+    return c.slice(0, a) + c.slice(a, b).split('esc(x.val)').join('(x.html || esc(x.val))') + c.slice(b);
+  }],
+];
+
 function apply(text, patches, where) {
   for (const [why, from, to] of patches) {
     const n = typeof from === 'string' ? text.split(from).length - 1 : (text.match(new RegExp(from.source, 'g')) || []).length;
@@ -115,7 +130,8 @@ const html = readFileSync(path.join(SRC, 'index.html'), 'utf8').replace(/\r\n/g,
 const at = html.indexOf('<script>');
 const end = html.indexOf('</script>', at);
 if (at < 0 || end < 0 || html.indexOf('<script>', at + 1) >= 0) throw new Error('index.html : le script principal de la maquette est introuvable (ou il y en a plusieurs).');
-const code = apply(html.slice(at + '<script>'.length, end), PATCHES, 'notebook.js');
+let code = apply(html.slice(at + '<script>'.length, end), PATCHES, 'notebook.js');
+for (const [why, fn] of FN_PATCHES) { const c2 = fn(code); if (c2 === code) throw new Error(`notebook.js : retouche « ${why} » : passage introuvable dans la maquette.`); code = c2; }
 let page = html.slice(0, at) + '<script src="host.js"></script>\n<script src="merge.js"></script>\n<script src="boot.js"></script>' + html.slice(end + '</script>'.length);
 page = apply(page, HEAD_PATCHES, 'index.html');
 if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html : une police est encore chargée en ligne.');

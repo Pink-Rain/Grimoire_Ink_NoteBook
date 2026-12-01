@@ -55,7 +55,7 @@ function nbTagEditHTML(n) {
     else if (t.kind === 'texte') ed = `<label class="field ink" data-ink="line"><input data-nbtin="${i}" value="${esc((v || [])[0] || '')}" placeholder="Texte" autocomplete="off"></label>`;
     else if (t.kind === 'nombre') ed = `<label class="field ink" data-ink="line"><input data-nbtnum="${i}" type="number" inputmode="decimal" value="${v == null ? '' : esc(v)}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''}>${o.unit ? ` <span class="k2">${esc(o.unit)}</span>` : ''}</label>`;
     else if (t.kind === 'note') { const N = Math.max(1, +o.max || 5), ic = { etoile: '★', coeur: '♥', lune: '☾', rond: '●' }[o.icon || 'etoile'] || '★'; ed = `<div class="famrow">${Array.from({ length: N }, (_, k) => `<button class="famb" data-nbtnote="${i}:${k + 1}" aria-current="${(v || 0) >= k + 1}">${o.display === 'curseur' ? k + 1 : ic}</button>`).join('')}</div>`; }
-    else if (t.kind === 'case') ed = `<div class="famrow"><button class="famb" data-nbtcase="${i}" aria-current="${!!v}">${v ? 'oui' : 'non'}</button></div>`;
+    else if (t.kind === 'case') ed = `<div class="famrow"><button class="famb nbcasebtn" data-nbtcase="${i}" aria-current="${!!v}" aria-label="${v ? 'Cochée' : 'Pas cochée'}">${nbCaseHTML(!!v, n.seed)}</button></div>`;
     else if (t.kind === 'echelle') { const L = Math.max(2, +o.levels || 5); ed = `<div class="famrow">${Array.from({ length: L }, (_, k) => `<button class="famb" data-nbtech="${i}:${k + 1}" aria-current="${v && v.n === k + 1}">${esc(echLabel(o, k + 1))}</button>`).join('')}</div>`; }
     else if (t.kind === 'date') {
       const d = v || {}, m = o.mode || 'date', inp = (f, type) => `<input data-nbtdate="${i}:${f}" type="${type}" value="${esc(d[f] || '')}">`;
@@ -540,6 +540,14 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbpop .nbpopin::-webkit-scrollbar { display: none; }
 .nbpop .famrow { max-width: none; }
 .nbtrow { display: grid; gap: 4px; }
+.nbcase { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; }
+.nbcase svg { width: 15px; height: 15px; overflow: visible; display: block; }
+.tg-tampon .nbcase, .tg-tampon .nbcase svg { width: 9px; height: 9px; vertical-align: 0; }
+.tg-tampon .v .nbcase { margin-top: 1px; }
+.popt.nbcasebtn, .famb.nbcasebtn { opacity: 1; padding: 6px 2px; }
+.popt.nbcasebtn::after { display: none; }
+.nbcasebtn .nbcase { width: 19px; height: 19px; }
+.nbcasebtn .nbcase svg { width: 19px; height: 19px; }
 .nbdates { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .nbdates input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--ink-35, currentColor); padding: 3px 0; color-scheme: inherit; }
 .nbpicks { display: grid; gap: 2px; }

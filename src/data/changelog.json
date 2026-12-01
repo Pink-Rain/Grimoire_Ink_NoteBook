@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2026-12-01",
+    "changes": [
+      "L’étiquette « Case à cocher » se dessine en vraie case (cochée ou vide), sur la note, dans le formulaire et dans le pop-up des étiquettes, au lieu de « oui / non »."
+    ]
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-01",
     "changes": [

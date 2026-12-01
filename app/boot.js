@@ -7,6 +7,10 @@
   window.nbEmptyDb = function () {
     return { books: [], nodes: [], notes: [], tagTypes: [], presets: [], styles: [], scopeCfg: {}, libStickers: { pc: [], phone: [] } };
   };
+  /* une case dessinée à la main (le dessin des listes à cocher) : pour l'étiquette « Case à cocher » */
+  window.nbCaseHTML = function (on, seed) {
+    return '<span class="nbcase" aria-label="' + (on ? 'oui' : 'non') + '">' + window.Ink.checkSVG(on, seed || 7) + '</span>';
+  };
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
