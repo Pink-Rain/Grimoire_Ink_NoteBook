@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.5.5",
+    "date": "2026-12-01",
+    "changes": [
+      "Chaque chapitre (et chaque sous-chapitre) a son propre tableau de bord, qui marche comme celui du livre : ses modules, son résumé, son sommaire. On y arrive en touchant le nom d’un chapitre : dans le menu, dans un sommaire, ou dans le chemin en haut d’une page.",
+      "L’Atelier s’ouvre depuis le tableau de bord, avec le pinceau à côté du bouton qui arrange la page. Celui d’un chapitre ne règle que ce chapitre, et mène à l’Atelier du livre.",
+      "Dans le menu, un + discret en bas de chaque chapitre ajoute une page ou un sous-chapitre.",
+      "Le Brouillon s’appelle Page volante, ou Pages volantes quand il y en a plusieurs ; il prend la place de l’Atelier en bas du menu.",
+      "Sur une page, un petit entonnoir en haut à droite règle sa règle (liée ou miroir) dans un pop-up."
+    ]
+  },
+  {
     "version": "0.5.4",
     "date": "2026-12-01",
     "changes": [

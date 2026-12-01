@@ -28,6 +28,11 @@
     var g = window.NB_GAPS.filter(function (x) { return x[0] === k; })[0];
     return g ? g[2] : 1;
   };
+  /* le Brouillon s'appelle « Page volante » ou « Pages volantes », selon ce qu'il contient */
+  window.nbVolantes = function () {
+    var n = typeof drafts === 'function' ? drafts().length : 0;   /* drafts : défini par la maquette */
+    return n === 1 ? 'Page volante' : 'Pages volantes';
+  };
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');

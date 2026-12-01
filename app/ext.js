@@ -264,6 +264,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.nbBack = function () {
   if (sheetKind) { closeSheet(); return true; }
   if (drawer.classList.contains('open')) { openDrawer(false); return true; }
+  /* l'Atelier d'un chapitre ramène au chapitre ; un chapitre, à celui qui le contient (ou au livre) */
+  if (state.view === 'tags' && state.nbAtChap && nodeById(state.nbAtChap)) { nbGoChap(state.nbAtChap); return true; }
+  if (state.view === 'chap') { const c = nodeById(state.chap); if (c && c.parentId) { nbGoChap(c.parentId); return true; } }
   if (state.view !== 'library' && state.view !== 'book' && bookById(state.book)) { state.view = 'book'; render(); return true; }
   if (state.view !== 'library') { state.view = 'library'; render(); return true; }
   return false;

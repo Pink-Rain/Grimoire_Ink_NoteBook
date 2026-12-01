@@ -28,13 +28,17 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   synchro Drive (`NBSync`, fichier `notebook.json` + un fichier par média dans appDataFolder), intégrations réelles
   (au toucher), ouverture des fichiers joints, bouton Retour Android (`nbBack`).
 - `organiser.js` : étiquettes réglées depuis la note (pop-up), favorites (`note.fav`, Réglages de la note),
-  Atelier › Sommaire (glisser = `parentId`/`order`, ✕ = `deleted` + `delBy`, remis depuis la corbeille), règles des pages
+  tableaux de bord du livre (vue `book`) et de chaque chapitre (vue `chap`, `state.chap`) : même code (`nbRenderGarde(nbLieu())`),
+  modules propres à chacun (`db.garde[id du livre ou du chapitre]`) ; l'Atelier s'ouvre depuis le tableau de bord (pinceau ;
+  celui d'un chapitre : `state.nbAtChap`, lien « Atelier du livre ») ; plus d'Atelier ni de tronçon Brouillon dans le menu :
+  en bas, « Pages volantes » (`nbVolantes()`, boot.js) ; + discret en dernière ligne de chaque chapitre du menu (`data-nbadd`) ;
+  règle d'une page : l'entonnoir en haut à droite de la page (pop-up). Atelier › Sommaire (glisser = `parentId`/`order`, ✕ = `deleted` + `delBy`, remis depuis la corbeille), règles des pages
   (`page.rule` : `{ mode: 'lie' | 'miroir', tag, op, val, scope }` ; `op` selon la sorte : eq (Choix), coche/pascoche,
   passe/auj/avenir/semaine/mois/sansdate (Date, Automatique), plus/moins (Nombre), min (Note), contient (Texte), a ;
   `nbMatches()`, `nbRehome()` déplace les notes des pages liées, `nbGiveValue()` donne la valeur de la page, `nbPageNotes()` pour les miroirs). Le sommaire `nbToc(livre, edit)` : éditable dans Atelier › Sommaire (seul endroit pour créer, renommer —
   double-clic / appui long —, glisser ⋮⋮, ✕ corbeille, règles) ; en lecture seule et cliquable dans le module Sommaire
   de la page de garde. Étiquette Case à cocher : sur la ligne du titre de la note (`nbCaseWrap`, boot.js), cochée au toucher. Page de garde = `renderBook`
-  remplacée : grille de 6 colonnes, modules `db.garde[livre]` = `[{ id, kind, span: 2|3|4|6, … }]`, mode « arranger ».
+  remplacée (et `nbRenderChap` pour un chapitre) : grille de 6 colonnes, modules `db.garde[livre]` = `[{ id, kind, span: 2|3|4|6, … }]`, mode « arranger ».
 - `boot.js` : attend les données, puis charge notebook.js, ext.js et organiser.js. `fonts/` : les polices, sans internet.
 
 Les plateformes :
