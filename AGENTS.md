@@ -48,6 +48,10 @@ Expo SDK 58 / React Native 0.88 + TypeScript ; Electron pour le .exe ; synchro G
 
 - Projet Google Cloud « Grimoire Note Book », séparé de Dream Map ; portée `drive.appdata` seulement ;
   pas de logo dans Branding (sinon vérification longue). Marche à suivre : `docs/MISE-EN-PLACE.md`.
+- Projet Google Cloud créé (identifiant `grimoire-note-book`), clients créés le 1er décembre 2026 :
+  - PC (« Note Book PC », Application de bureau) : `403770867311-8j5q1u7bg2mgje64d39l3hkh6vrc4g5n.apps.googleusercontent.com`
+  - Android (« Note Book Android ») : `403770867311-4h941sat0i5kq4j3022ptuh1nqe8avrv.apps.googleusercontent.com`
+    (pas besoin dans le code : Google reconnaît l'app par le package et la SHA-1).
 - PC : client « Application de bureau » ; l'ID client ira dans le code, le code secret est le secret GitHub
   `GOOGLE_DESKTOP_CLIENT_SECRET`, à écrire dans `desktop/google-oauth.json` au moment de la fabrication
   (comme Dream Map : voir son `build.yml` et `desktop/google.js`), à ajouter avec la synchro.
