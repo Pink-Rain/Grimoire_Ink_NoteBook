@@ -118,6 +118,10 @@ const PATCHES = [
   ['le Brouillon s’appelle « Pages volantes » (corbeille)',
     "'Remise dans le brouillon.'",
     "'Remise dans les pages volantes.'"],
+  /* 0.6.0 */
+  ['une nouvelle note se pose au début de sa page si la page le demande (Réglages de la page, formes.js)',
+    'applyDest(n, form.dest); n.createdAt = n.updatedAt = new Date().toISOString();\n  db.notes.push(n); persist();',
+    'applyDest(n, form.dest); n.createdAt = n.updatedAt = new Date().toISOString();\n  db.notes.push(n); if (typeof nbNewNote === \'function\') nbNewNote(n); persist();'],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -177,7 +181,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

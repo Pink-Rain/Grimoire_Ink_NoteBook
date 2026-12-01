@@ -296,170 +296,7 @@ function nbDragEnd(e) {
 document.addEventListener('pointerup', nbDragEnd);
 document.addEventListener('pointercancel', nbDragEnd);
 
-/* ============ les règles des pages ============
-   page.rule = { mode: 'lie' | 'miroir', tag, op, val, scope }
-   Selon la sorte d'étiquette :
-   - Choix : op 'eq' (une valeur ; en miroir, aucune valeur = « toutes ») ;
-   - Case à cocher : op 'coche' | 'pascoche' ;
-   - Date, Automatique (créée / modifiée le) : op 'passe' | 'auj' | 'avenir' | 'semaine' | 'mois' | 'sansdate' ;
-   - en miroir seulement : Nombre (op 'plus' | 'moins', val nombre), Note (op 'min', val n), Texte (op 'contient', val mot),
-     et toutes les autres : op 'a' (la note porte l'étiquette).
-   Pages liées : Choix, Case à cocher, Date et Automatique. */
-const NB_DATE_OPS = [['passe', 'Passé'], ['auj', 'Aujourd’hui'], ['avenir', 'À venir'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois-ci'], ['sansdate', 'Sans date']];
-const NB_LIE_KINDS = ['choix', 'multi', 'case', 'date', 'auto'];
-const nbOpsOf = t => t.kind === 'case' ? [['coche', 'Cochée'], ['pascoche', 'Pas cochée']]
-  : t.kind === 'date' || t.kind === 'auto' ? NB_DATE_OPS
-    : t.kind === 'nombre' ? [['plus', 'Plus que'], ['moins', 'Moins que']]
-      : t.kind === 'note' ? [['min', 'Au moins']]
-        : t.kind === 'texte' ? [['contient', 'Contient']]
-          : t.kind === 'choix' || t.kind === 'multi' ? [['eq', 'Valeur']] : [['a', 'La porte']];
-function nbRuleText(pg) {
-  const r = pg.rule; if (!r || !r.mode) return '';
-  const t = typeById(r.tag); if (!t) return '';
-  const op = r.op || (t.kind === 'choix' || t.kind === 'multi' ? 'eq' : 'a');
-  let cond = '';
-  if (op === 'eq') cond = r.val ? ' = ' + ((t.values || []).find(v => v.id === r.val) || {}).label : '';
-  else if (op === 'min') cond = ' ≥ ' + (r.val || 1);
-  else if (op === 'plus') cond = ' > ' + (r.val ?? '…');
-  else if (op === 'moins') cond = ' < ' + (r.val ?? '…');
-  else if (op === 'contient') cond = ' contient « ' + (r.val || '…') + ' »';
-  else if (op !== 'a') cond = ' · ' + ([...NB_DATE_OPS, ['coche', 'cochée'], ['pascoche', 'pas cochée']].find(x => x[0] === op) || [, ''])[1].toLowerCase();
-  return r.mode === 'lie' ? `liée · ${t.name}${cond}` : `miroir · ${t.name}${cond} · ${r.scope === 'livre' ? 'tout le livre' : 'ce chapitre'}`;
-}
-function nbTypesAt(pg) {
-  const up = pathOf(pg.id).map(c => c.id);
-  return db.tagTypes.filter(t => !t.deleted && t.bookId === pg.bookId && (t.nodeId == null || up.includes(t.nodeId)));
-}
-function nbRuleHTML(pg) {
-  const r = pg.rule || {}, mode = r.mode || '', t = typeById(r.tag);
-  const types = nbTypesAt(pg).filter(x => mode !== 'lie' || NB_LIE_KINDS.includes(x.kind));
-  let h = `<span class="k">Règle de « ${esc(pg.title || 'Page sans nom')} »</span>
-    <div class="famrow">${[['', 'Aucune'], ['lie', 'Liée'], ['miroir', 'Miroir']].map(([k, l]) => `<button class="famb" data-nbrmode="${k}" aria-current="${mode === k}">${l}</button>`).join('')}</div>`;
-  if (mode === 'lie') h += `<p class="hint">Les pages liées d’un même chapitre se partagent leurs notes : chaque note va sur la page dont la règle est la sienne.</p>`;
-  if (mode === 'miroir') h += `<p class="hint">La page montre aussi, sans les déplacer, les notes qui suivent la règle. On les modifie ici ou chez elles.</p>
-    <span class="k2">Où chercher</span><div class="famrow">${[['parent', 'Ce chapitre'], ['livre', 'Tout le livre']].map(([k, l]) => `<button class="famb" data-nbrscope="${k}" aria-current="${(r.scope || 'parent') === k}">${l}</button>`).join('')}</div>`;
-  if (!mode) return h;
-  h += `<span class="k2">Étiquette</span><div class="famrow">${types.map(x => `<button class="famb" data-nbrtag="${x.id}" aria-current="${r.tag === x.id}">${esc(x.name)}</button>`).join('') || `<span class="hint">${mode === 'lie' ? 'Pas d’étiquette Choix, Case à cocher ou Date déclarée ici (Atelier › Étiquettes).' : 'Aucune étiquette déclarée ici (Atelier › Étiquettes).'}</span>`}</div>`;
-  if (!t) return h;
-  const ops = nbOpsOf(t), op = r.op || ops[0][0];
-  if (t.kind === 'choix' || t.kind === 'multi') {
-    h += `<span class="k2">Valeur</span><div class="famrow">${mode === 'miroir' ? `<button class="famb" data-nbrval="" aria-current="${!r.val}">Toutes</button>` : ''}${(t.values || []).map(v => `<button class="famb" data-nbrval="${v.id}" aria-current="${r.val === v.id}">${esc(v.label)}</button>`).join('')}</div>`;
-  } else if (ops.length > 1 || ['min', 'contient'].includes(op)) {
-    h += `<span class="k2">Condition</span><div class="famrow">${ops.map(([k, l]) => `<button class="famb" data-nbrop="${k}" aria-current="${op === k}">${l}</button>`).join('')}</div>`;
-    if (t.kind === 'nombre') h += `<label class="field ink" data-ink="line"><input data-nbrnum type="number" inputmode="decimal" value="${r.val ?? ''}" placeholder="Nombre"></label>`;
-    if (t.kind === 'texte') h += `<label class="field ink" data-ink="line"><input data-nbrtxt value="${esc(r.val || '')}" placeholder="Un mot" autocomplete="off"></label>`;
-    if (t.kind === 'note') { const N = Math.max(1, +(t.opts || {}).max || 5); h += `<div class="famrow">${Array.from({ length: N }, (_, k) => `<button class="famb" data-nbrval="${k + 1}" aria-current="${+r.val === k + 1}">${k + 1}</button>`).join('')}</div>`; }
-  }
-  return h;
-}
-function nbRuleOpen(anchor, pg) { nbPopOpen(anchor, nbRuleHTML(pg)); nbPop.page = pg; }
-function nbRuleChanged(pg) {
-  touch(pg); nbRehome(); persist();
-  const y = view.scrollTop; render(); view.scrollTop = y;
-  const a = $(`[data-nbrule="${pg.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
-  nbPopFill(nbRuleHTML(pg));
-}
-document.addEventListener('click', e => {
-  if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
-  const b = e.target.closest('button'); if (!b) return;
-  const pg = nbPop.page, r = pg.rule = pg.rule || {}, d = b.dataset;
-  if (d.nbrmode != null) { r.mode = d.nbrmode || null; if (!r.mode) delete pg.rule; else if (r.mode === 'lie' && r.tag && !NB_LIE_KINDS.includes((typeById(r.tag) || {}).kind)) { r.tag = null; r.op = null; r.val = null; } }
-  else if (d.nbrscope) r.scope = d.nbrscope;
-  else if (d.nbrtag) { r.tag = d.nbrtag; const t = typeById(r.tag); r.op = nbOpsOf(t)[0][0]; r.val = t.kind === 'note' ? 1 : null; }
-  else if (d.nbrop) { r.op = d.nbrop; }
-  else if (d.nbrval != null) { const t = typeById(r.tag); r.val = t && t.kind === 'note' ? +d.nbrval : (d.nbrval || null); }
-  else return;
-  nbRuleChanged(pg);
-});
-document.addEventListener('change', e => {
-  if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
-  const pg = nbPop.page, r = pg.rule || {};
-  if (e.target.matches('[data-nbrnum]')) r.val = e.target.value === '' ? null : +e.target.value;
-  else if (e.target.matches('[data-nbrtxt]')) r.val = e.target.value.trim() || null;
-  else return;
-  nbRuleChanged(pg);
-});
-
-/* une note suit-elle la règle ? */
-const nbDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
-function nbDateOf(n, t, tg) {
-  if (t.kind === 'auto') return new Date(((t.opts || {}).auto === 'modifie' ? n.updatedAt : n.createdAt));
-  const v = tg && tg.v; if (!v || !v.d) return null;
-  const [y, m, d] = String(v.d).split('-').map(Number); return y ? new Date(y, (m || 1) - 1, d || 1) : null;
-}
-function nbDateIn(dt, op) {
-  if (op === 'sansdate') return !dt;
-  if (!dt) return false;
-  const today = nbDay(new Date()), day = nbDay(dt);
-  if (op === 'passe') return day < today;
-  if (op === 'auj') return +day === +today;
-  if (op === 'avenir') return day > today;
-  if (op === 'semaine') { const lun = new Date(today); lun.setDate(today.getDate() - ((today.getDay() + 6) % 7)); const dim = new Date(lun); dim.setDate(lun.getDate() + 6); return day >= lun && day <= dim; }
-  if (op === 'mois') return day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth();
-  return false;
-}
-function nbMatches(n, r) {
-  const t = typeById(r.tag); if (!t) return false;
-  const tg = (n.tagv || []).find(x => x.t === r.tag), v = tg ? tg.v : null;
-  const empty = v == null || v === '' || (Array.isArray(v) && !v.length);
-  const op = r.op || (t.kind === 'choix' || t.kind === 'multi' ? 'eq' : 'a');
-  switch (op) {
-    case 'eq': if (!tg || empty) return false; return !r.val || (Array.isArray(v) ? v.includes(r.val) : v === r.val);
-    case 'coche': return !!(tg && v);
-    case 'pascoche': return !!tg && !v;
-    case 'passe': case 'auj': case 'avenir': case 'semaine': case 'mois': case 'sansdate':
-      if (t.kind !== 'auto' && !tg) return false;
-      return nbDateIn(nbDateOf(n, t, tg), op);
-    case 'plus': return !empty && r.val != null && +v > +r.val;
-    case 'moins': return !empty && r.val != null && +v < +r.val;
-    case 'min': return !empty && +v >= +(r.val || 1);
-    case 'contient': { if (!tg || empty || !r.val) return false; const s = (Array.isArray(v) ? v.join(' ') : String(v)).toLowerCase(); return s.includes(String(r.val).toLowerCase()); }
-    default: return !!tg && !empty;
-  }
-}
-/* une note posée sur une page liée, sans valeur, prend celle de la page quand c'est possible */
-function nbGiveValue(n, t, r) {
-  let tg = (n.tagv || []).find(x => x.t === t.id);
-  const empty = !tg || tg.v == null || (Array.isArray(tg.v) && !tg.v.length) || (t.kind === 'date' && !(tg.v || {}).d);
-  if (!empty) return false;
-  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  let v;
-  if ((t.kind === 'choix' || t.kind === 'multi') && r.val) v = t.kind === 'multi' ? [r.val] : r.val;
-  else if (t.kind === 'case') v = r.op === 'coche';
-  else if (t.kind === 'date' && r.op === 'auj') v = { ...((tg && tg.v) || {}), d: iso(new Date()) };
-  else return false;
-  if (!tg) { tg = { t: t.id, v: null }; (n.tagv = n.tagv || []).push(tg); }
-  tg.v = v; touch(n); return true;
-}
-/* les pages liées : chaque note va sur la page dont la règle est la sienne (même quand le temps passe, pour les dates) */
-function nbRehome() {
-  let moved = false;
-  const groups = new Map();
-  db.nodes.filter(p => p.kind === 'page' && !p.deleted && p.rule && p.rule.mode === 'lie' && p.rule.tag)
-    .forEach(p => { const k = p.bookId + '|' + (p.parentId || '') + '|' + p.rule.tag; (groups.get(k) || groups.set(k, []).get(k)).push(p); });
-  groups.forEach(pages => {
-    const ids = new Set(pages.map(p => p.id)), t = typeById(pages[0].rule.tag); if (!t) return;
-    db.notes.filter(n => !n.deleted && ids.has(n.pageId)).forEach(n => {
-      const home = pages.find(p => p.id === n.pageId);
-      if (nbGiveValue(n, t, home.rule)) moved = true;
-      if (nbMatches(n, home.rule)) return;
-      const dest = pages.find(p => nbMatches(n, p.rule));
-      if (dest) { n.pageId = dest.id; touch(n); moved = true; }
-    });
-  });
-  return moved;
-}
-/* ce que montre une page : ses notes, plus, si c'est un miroir, celles qui portent l'étiquette */
-function nbPageNotes(pg) {
-  const own = notesOf(pg.id), r = pg.rule;
-  if (!r || r.mode !== 'miroir' || !r.tag) return own;
-  let pages;
-  if (r.scope === 'livre') pages = pagesOf(pg.bookId);
-  else { const parent = pg.parentId; pages = parent ? [nodeById(parent), ...nbDescendants(nodeById(parent))].filter(x => x && x.kind === 'page') : pagesOf(pg.bookId).filter(p => !p.parentId); }
-  const ids = new Set(pages.map(p => p.id));
-  const mirrored = db.notes.filter(n => !n.deleted && n.pageId !== pg.id && ids.has(n.pageId) && nbMatches(n, r)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-  return [...own, ...mirrored];
-}
+/* les règles des pages (le regard) : voir regard.js */
 const nbRP0 = renderPage;
 renderPage = function () {
   const pg = nodeById(state.page);
@@ -490,7 +327,8 @@ function nbRuleSVG() {
    Rien n'est affiché en permanence : « arranger » montre la poignée de chaque module (glisser), ses largeurs, son ✕
    et « + module » ; ✓ termine. Les modules d'un livre sont dans db.garde[livre]. */
 const NB_MEDIA = ['image', 'gallery', 'vocal', 'file', 'embed', 'sketch'];
-const NB_MODS = { sommaire: 'Sommaire', resume: 'Résumé', recent: 'Dernières notes', fav: 'Favorites', type: 'Un type de note', media: 'Les médias', tag: 'Une étiquette', pick: 'Des notes choisies' };
+const NB_MODS = { sommaire: 'Sommaire', resume: 'Résumé', recent: 'Dernières notes', fav: 'Favorites', media: 'Les médias', notes: 'Des notes…', repart: 'Répartition', pages: 'Pages récentes', une: 'Une note', pick: 'Des notes choisies', type: 'Un type de note', tag: 'Une étiquette' };
+const NB_MODS_ADD = ['sommaire', 'resume', 'recent', 'fav', 'media', 'notes', 'repart', 'pages', 'une', 'pick'];   /* « Un type » et « Une étiquette » : dans « Des notes… » désormais */
 const NB_SPANS = [[2, '⅓'], [3, '½'], [4, '⅔'], [6, 'toute']];
 let nbArrange = false;
 /* l'endroit d'un tableau de bord : un livre, ou un chapitre (ou un sous-chapitre). Les deux marchent de la même façon :
@@ -501,6 +339,9 @@ function nbLieu() {
 }
 function nbGarde(key) {
   db.garde = db.garde || {};
+  /* un nouveau chapitre reprend la disposition choisie pour les nouveaux chapitres de son livre (formes.js) */
+  const nd = nodeById(key), mk = nd && db.gardeModele && db.gardeModele[nd.bookId];
+  if (!db.garde[key] && mk && mk !== key && db.garde[mk]) db.garde[key] = nbCloneMods(db.garde[mk]);
   if (!db.garde[key]) db.garde[key] = [
     { id: 'sommaire', kind: 'sommaire', span: 2 }, { id: 'recent', kind: 'recent', span: 4 },
     { id: 'resume', kind: 'resume', span: 2 }, { id: 'fav', kind: 'fav', span: 4 }];
@@ -510,7 +351,7 @@ function nbGarde(key) {
 function nbLieuPages(L) { return L.node ? nbDescendants(L.node).filter(x => x.kind === 'page') : pagesOf(L.b.id); }
 function nbLieuNotes(L) {
   const live = new Set(nbLieuPages(L).map(p => p.id));
-  return db.notes.filter(n => !n.deleted && live.has(n.pageId));
+  return db.notes.filter(n => !n.deleted && live.has(n.pageId) && !nbWaiting(n));
 }
 const nbBookNotes = bookId => nbLieuNotes({ b: bookById(bookId), node: null });
 /* les étiquettes qu'un module peut suivre ici : celles du livre, des chapitres au-dessus, et de ce que l'endroit contient */
@@ -522,17 +363,9 @@ function nbModTitle(m) {
   if (m.kind === 'type') return GNAME[m.type] || 'Type';
   if (m.kind === 'media') return m.all ? 'Tous les médias' : 'Les derniers médias';
   if (m.kind === 'tag') { const t = typeById(m.tag); if (!t) return 'Étiquette'; const v = m.val && t.values ? (t.values.find(x => x.id === m.val) || {}).label : ''; return t.name + (v ? ' · ' + v : ''); }
+  if (m.kind === 'notes') return m.regard && nbCondReady(m.regard) ? nbCondShort(m.regard) : 'Des notes';
+  if (m.kind === 'repart') { const t = typeById(m.tag); return t ? 'Répartition · ' + t.name : 'Répartition'; }
   return NB_MODS[m.kind];
-}
-function nbModNotes(m, L) {
-  const all = nbLieuNotes(L), byDate = a => a.sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt));
-  if (m.kind === 'recent') return byDate(all).slice(0, 8);
-  if (m.kind === 'fav') return byDate(all.filter(n => n.fav));
-  if (m.kind === 'type') return byDate(all.filter(n => kindOf(n) === m.type));
-  if (m.kind === 'media') { const x = byDate(all.filter(n => NB_MEDIA.includes(kindOf(n)))); return m.all ? x : x.slice(0, 8); }
-  if (m.kind === 'tag') return byDate(all.filter(n => nbMatches(n, { tag: m.tag, val: m.val || null })));
-  if (m.kind === 'pick') return (m.ids || []).map(id => all.find(n => n.id === id)).filter(Boolean);
-  return [];
 }
 const nbWhere = n => { const pg = nodeById(n.pageId); return pg ? (pg.title || 'Page sans nom') : ''; };
 function nbModBody(m, L) {
@@ -540,16 +373,15 @@ function nbModBody(m, L) {
   if (m.kind === 'resume') return L.node
     ? `<div class="bkresume" contenteditable="true" data-nbresume="${L.node.id}" data-ph="De quoi parle ce chapitre ?">${esc(L.node.resume || '')}</div>`
     : `<div class="bkresume" contenteditable="true" data-bk-resume data-ph="De quoi parle ce livre ?">${esc(L.b.resume || '')}</div>`;
-  const ns = nbModNotes(m, L);
-  return ns.length ? `<div class="mosaic">${ns.map((n, i) => noteHTML(n, { idx: i, src: nbWhere(n) })).join('')}</div>`
-    : `<p class="hint">${m.kind === 'fav' ? 'Une note devient favorite dans ses Réglages.' : m.kind === 'pick' ? 'Touche « choisir » pour y mettre des notes.' : 'Rien pour l’instant.'}</p>`;
+  return nbModFormBody(m, L);   /* les formes : formes.js */
 }
 function nbModHTML(m, L) {
   const ctl = nbArrange ? `<span class="nbgrab" data-nbmgrab="${m.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
       <span class="nbspans">${NB_SPANS.map(([s, l]) => `<button class="famb" data-nbspan="${m.id}:${s}" aria-current="${(m.span || 3) === s}">${l}</button>`).join('')}</span>
+      ${m.kind === 'sommaire' || m.kind === 'resume' ? '' : `<button class="nbhb nbmset" data-nbmset="${m.id}" aria-label="Réglages du module" title="Réglages du module">${reglagesIcon()}</button>`}
       <button class="tlink" data-nbmdel="${m.id}" aria-label="Retirer ce module" title="Retirer">✕</button>` : '';
   return `<section class="nbmod" data-nbmod="${m.id}" style="--span:${m.span || 3}">
-      <header class="nbmhead"><span class="k2">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : ''}${ctl}</header>
+      <header class="nbmhead"><span class="k2">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : m.kind === 'une' ? `<button class="tlink nbpickb" data-nbuneopen="${m.id}">choisir</button>` : ''}${ctl}</header>
       <div class="nbmbody">${nbModBody(m, L)}</div></section>`;
 }
 function nbArrangeSVG(on) {
@@ -568,14 +400,16 @@ function nbRenderGarde(L) {
     : `<h1 contenteditable="true" spellcheck="false" data-bk-title data-ph="Sans titre">${esc(b.title)}</h1>`;
   const meta = [node ? (nCh ? plural(nCh, 'sous-chapitre', 'sous-chapitres') : '') : plural(nCh, 'chapitre', 'chapitres'), plural(nPages, 'page', 'pages'), plural(nbLieuNotes(L).length, 'note', 'notes')].filter(Boolean).join(' · ');
   const atl = node ? `L’Atelier de « ${node.title || 'ce chapitre'} »` : 'L’Atelier du livre';
+  const f = state.nbFiltre && state.nbFiltre.key === L.key ? state.nbFiltre : null;
   view.innerHTML = `<header class="pagehead nbgardehead"><div class="crumb">${node ? nbCrumb(b, pathOf(node.id)) : '<button data-go-lib>Bibliothèque</button>'}</div>
-      ${title}<div class="meta">${meta}</div>
+      ${title}<div class="meta">${meta}</div>${f ? `<button class="nbfiltre" data-nbrfx title="Enlever le filtre">${esc(f.label)} ✕</button>` : ''}
       <span class="nbheadbtns"><button class="nbhb" data-nbatelier aria-label="${esc(atl)}" title="${esc(atl)}">${nbAtelierSVG()}</button><button class="nbhb nbarr" data-nbarrange aria-pressed="${nbArrange}" aria-label="${nbArrange ? 'Terminer' : 'Arranger la page'}" title="${nbArrange ? 'Terminer' : 'Arranger la page'}">${nbArrangeSVG(nbArrange)}</button></span></header>
     <div class="bk nbgarde${nbArrange ? ' arr' : ''}">${mods.map(m => nbModHTML(m, L)).join('')}
-      ${nbArrange ? `<button class="nbmod nbmadd" data-nbaddmod style="--span:2"><span>+ module</span></button>` : ''}</div>`;
+      ${nbArrange ? `<button class="nbmod nbmadd" data-nbaddmod style="--span:2"><span>+ module</span></button>` : ''}</div>
+    ${nbArrange ? nbDispoHTML(L) : ''}`;
   view.scrollTop = 0;
   $$('.nbgarde .mosaic', view).forEach(m => layoutMosaic(m));
-  watchNotes(view); inkify(view);
+  watchNotes(view); inkify(view); nbAfterGarde();
 }
 renderBook = function () {
   const b = bookById(state.book); if (!b) { state.view = 'library'; return renderLibrary(); }
@@ -627,10 +461,21 @@ const nbCurBook = () => (state.view === 'tags' ? state.tagBook || state.book : s
 function nbAddNodeHTML(parent, kind) {
   const c = parent && nodeById(parent), k = kind || (c ? 'page' : 'chapter');
   return `<span class="k">${c ? 'Dans « ' + esc(c.title || 'Chapitre sans nom') + ' »' : 'Dans le livre'}</span>
-    <div class="famrow">${[['page', 'Une page'], ['chapter', c ? 'Un sous-chapitre' : 'Un chapitre']].map(([x, l]) => `<button class="famb" data-nbnk="${x}" aria-current="${k === x}">${l}</button>`).join('')}</div>
-    <label class="field ink" data-ink="line"><input data-nbnodename data-kind="${k}" placeholder="${k === 'page' ? 'Nom de la page' : 'Nom du chapitre'}" autocomplete="off"></label>
-    <p class="hint">Entrée pour créer.</p>`;
+    <div class="famrow">${[['page', 'Une page'], ['chapter', c ? 'Un sous-chapitre' : 'Un chapitre'], ['serie', 'Des pages liées']].map(([x, l]) => `<button class="famb" data-nbnk="${x}" aria-current="${k === x}">${l}</button>`).join('')}</div>
+    ${k === 'serie' ? nbSerieHTML(parent) : `<label class="field ink" data-ink="line"><input data-nbnodename data-kind="${k}" placeholder="${k === 'page' ? 'Nom de la page' : 'Nom du chapitre'}" autocomplete="off"></label>
+    <p class="hint">Entrée pour créer.</p>`}`;
 }
+/* des pages liées d'un coup : une page par valeur de l'étiquette choisie, chacune avec sa règle (formes.js) */
+function nbSerieHTML(parent) {
+  const ts = nbSerieTypes(parent || null);
+  return `<span class="k2">Une page par valeur de</span><div class="famrow">${ts.map(t => `<button class="famb" data-nbserie="${t.id}">${esc(t.name)}</button>`).join('') || '<span class="hint">Il faut une étiquette Choix, Case, Note, Échelle ou Date ici (Atelier › Étiquettes).</span>'}</div>
+    <p class="hint">Chaque page reçoit les notes de sa valeur : elles changent de page d’elles-mêmes.</p>`;
+}
+document.addEventListener('click', e => {
+  if (!nbPop || !nbPop.addNode || !nbPop.el.contains(e.target)) return;
+  const b = e.target.closest('[data-nbserie]'); if (!b) return;
+  e.stopPropagation(); nbCreateSerie(nbPop.addNode.parent || null, b.dataset.nbserie);
+}, true);
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.addNode || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('[data-nbnk]'); if (!b) return;
@@ -682,7 +527,8 @@ document.addEventListener('pointercancel', nbMDragEnd);
 /* + module : on choisit ce qu'il montre */
 function nbAddModHTML(s) {
   const L = nbLieu(), mods = nbGarde(L.key), have = k => mods.some(m => m.kind === k);
-  let h = `<span class="k">Un module</span><div class="famrow">${Object.entries(NB_MODS).filter(([k]) => !(['sommaire', 'resume', 'recent', 'fav'].includes(k) && have(k))).map(([k, l]) => `<button class="famb" data-nbak="${k}" aria-current="${s.kind === k}">${l}</button>`).join('')}</div>`;
+  let h = `<span class="k">Un module</span><div class="famrow">${NB_MODS_ADD.filter(k => !(['sommaire', 'resume', 'recent', 'fav'].includes(k) && have(k))).map(k => `<button class="famb" data-nbak="${k}" aria-current="${s.kind === k}">${NB_MODS[k]}</button>`).join('')}</div>`;
+  if (s.kind === 'repart') { const ts = nbLieuTypes(L).filter(t => NB_GROUPABLE.includes(t.kind)); h += `<span class="k2">L’étiquette</span><div class="famrow">${ts.map(t => `<button class="famb" data-nbarep="${t.id}">${esc(t.name)}</button>`).join('') || '<span class="hint">Il faut une étiquette Choix, Case, Note ou Échelle.</span>'}</div>`; }
   if (s.kind === 'type') h += `<span class="k2">Le type</span><div class="famrow">${GENRES.map(([k, l]) => `<button class="famb" data-nbatype="${k}">${esc(l)}</button>`).join('')}</div>`;
   if (s.kind === 'media') h += `<div class="famrow"><button class="famb" data-nbamedia="0">Les derniers</button><button class="famb" data-nbamedia="1">Tous</button></div>`;
   if (s.kind === 'tag') {
@@ -694,14 +540,17 @@ function nbAddModHTML(s) {
   return h;
 }
 function nbAddMod(m) {
-  const span = { sommaire: 2, resume: 2 }[m.kind] || 3;
-  nbGarde(nbLieu().key).push({ id: uid('md'), span, ...m }); persist(); nbPopClose(); nbRerender();
+  const span = { sommaire: 2, resume: 2, pages: 2 }[m.kind] || 3, id = uid('md');
+  nbGarde(nbLieu().key).push({ id, span, ...m }); persist(); nbPopClose(); nbRerender();
+  /* « Des notes… » : on écrit tout de suite sa phrase */
+  if (m.kind === 'notes') setTimeout(() => { const a = $(`[data-nbmset="${id}"]`, view), mm = nbGarde(nbLieu().key).find(x => x.id === id); if (a && mm) { a.scrollIntoView({ block: 'nearest' }); nbModSetOpen(a, mm); } }, 60);
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.add || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
   const s = nbPop.add.step, d = b.dataset;
-  if (d.nbak) { s.kind = d.nbak; if (['sommaire', 'resume', 'recent', 'fav', 'pick'].includes(s.kind)) return nbAddMod({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined }); }
+  if (d.nbak) { s.kind = d.nbak; if (['sommaire', 'resume', 'recent', 'fav', 'pick', 'pages', 'une'].includes(s.kind)) return nbAddMod({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined }); if (s.kind === 'notes') return nbAddMod({ kind: 'notes', regard: {} }); }
+  else if (d.nbarep) return nbAddMod({ kind: 'repart', tag: d.nbarep });
   else if (d.nbatype) return nbAddMod({ kind: 'type', type: d.nbatype });
   else if (d.nbamedia) return nbAddMod({ kind: 'media', all: d.nbamedia === '1' });
   else if (d.nbatag) { s.tag = d.nbatag; const t = typeById(s.tag); if (!t.values || !t.values.length) return nbAddMod({ kind: 'tag', tag: s.tag, val: null }); }

@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.6.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Les règles des pages et les modules disent « quelles notes » de la même façon, en une phrase qu’on lit sous le titre : une étiquette (toutes les sortes, Échelle et Lien compris), le type de note, les favorites, les notes avec une image, celles qui citent l’endroit, pas modifiées ou pas rouvertes depuis N jours. « Toutes sauf celles-là » inverse la phrase.",
+      "Des dates qui glissent : les N prochains jours, les N derniers jours, il y a plus de N jours, cette année, ce jour-là les années passées, en cours aujourd’hui.",
+      "Une page liée peut prendre les notes de tout son chapitre, d’un chapitre au-dessus ou de tout le livre. Une note posée à la main sur une page liée prend sa valeur. Quand des notes changent de page, un message le dit, avec « Annuler ».",
+      "Le + du menu crée aussi « Des pages liées » d’un coup : une page par valeur d’une étiquette, chacune avec sa règle. Une nouvelle valeur propose sa page.",
+      "Les miroirs peuvent montrer les notes de tous les livres.",
+      "Les modules ont des formes : mosaïque, liste, un nombre, colonnes, calendrier, frise, pixels, tableau ; un ordre et un nombre de notes. Nouveaux modules : Des notes… (sa phrase), Répartition (toucher une valeur filtre les autres modules), Pages récentes, Une note.",
+      "Le tableau de bord se range en vraie mosaïque, sans trous. En arrangeant : les nouveaux chapitres peuvent commencer comme ici, et on peut reprendre la disposition d’un autre tableau de bord.",
+      "Réglages de la page : l’ordre des notes, les nouvelles notes au début ou à la fin, et « Une note à la fois ».",
+      "Réglages de la note : « Pas avant le… ». La note reste cachée jusqu’à ce jour, puis revient en haut de sa page."
+    ]
+  },
+  {
     "version": "0.5.5",
     "date": "2026-12-01",
     "changes": [

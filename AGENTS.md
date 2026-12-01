@@ -39,7 +39,16 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   double-clic / appui long —, glisser ⋮⋮, ✕ corbeille, règles) ; en lecture seule et cliquable dans le module Sommaire
   de la page de garde. Étiquette Case à cocher : sur la ligne du titre de la note (`nbCaseWrap`, boot.js), cochée au toucher. Page de garde = `renderBook`
   remplacée (et `nbRenderChap` pour un chapitre) : grille de 6 colonnes, modules `db.garde[livre]` = `[{ id, kind, span: 2|3|4|6, … }]`, mode « arranger ».
-- `boot.js` : attend les données, puis charge notebook.js, ext.js et organiser.js. `fonts/` : les polices, sans internet.
+- `regard.js` (0.6.0) : le « regard », une condition commune aux règles des pages et aux modules
+  (`{ k, tag, op, val, n, sauf }`, `nbMatches`, `nbPhrase`/`nbRuleText`, pop-up `nbCondHTML`) ; `nbRehome()` (pages liées :
+  sœurs, puis pages qui attirent — `rule.scope` = 'soeurs' | id d'un chapitre au-dessus | 'livre' ; valeur donnée à une note posée
+  à la main, `_nbp` ; toast « Annuler », `nbStay`) ; miroirs (`scope` parent | livre | tous) ; « Pas avant le » (`note.until`, `nbBack`).
+  Les notes rouvertes et les pages visitées restent sur l'appareil (localStorage `nb-ouvertes`, `nb-vues`).
+- `formes.js` (0.6.0) : ordre des notes (`nbSortNotes`), formes des modules (`m.forme`, `ordre`, `limite`, `dateSrc`, `groupTag`,
+  `pxTag`), modules `notes` (`m.regard`, `m.scope`), `repart` (filtre `state.nbFiltre`), `pages`, `une` ; tableau de bord en mosaïque
+  (`nbPackGarde`) ; `db.gardeModele[livre]` ; Réglages de la page (`page.vue` : `ordre`, `ordreTag`, `nouv`) ; une note à la fois
+  (`state.nbOne`) ; pages liées d'un coup (`nbCreateSerie`, `rule.serie`).
+- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js et formes.js. `fonts/` : les polices, sans internet.
 
 Les plateformes :
 - **PC** (`desktop/`) : Electron sert `web/` en `app://notebook/`. Données : `userData/notebook/data.json`
