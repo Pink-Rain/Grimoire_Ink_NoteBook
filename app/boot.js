@@ -21,6 +21,13 @@
     });
     return boxes ? '<div class="nbcaseline"><span class="nbcases">' + boxes + '</span><div class="nbcasecontent">' + inner + '</div></div>' : inner;
   };
+  /* l'espacement des notes (Réglages) : un facteur sur l'écart de la maquette */
+  window.NB_GAPS = [['serre', 'Serré', 0.5], ['normal', 'Normal', 1], ['aere', 'Aéré', 1.75], ['large', 'Très aéré', 2.6]];
+  window.nbGapK = function () {
+    var k = (typeof settings !== 'undefined' && settings.nbGap) || 'normal';   /* settings : défini par la maquette */
+    var g = window.NB_GAPS.filter(function (x) { return x[0] === k; })[0];
+    return g ? g[2] : 1;
+  };
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');

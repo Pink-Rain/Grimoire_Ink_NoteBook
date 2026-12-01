@@ -216,6 +216,7 @@ function openSettings() {
     <div class="sec"><span class="k">Thème</span><div class="chips">${[['papier', 'Papier'], ['nuit', 'Nuit'], ['cafe', 'Café']].map(([k, v]) => `<button class="chip" data-theme-set="${k}" aria-pressed="${t === k}">${v}</button>`).join('')}</div></div>
     <div class="sec"><span class="k">Animations de l’encre</span><div class="chips">${[['on', 'Normale'], ['encre', 'Encre'], ['off', 'Aucune']].map(([k, v]) => `<button class="chip" data-anim="${k}" aria-pressed="${settings.anim === k}">${v}</button>`).join('')}</div></div>
     ${settings.anim === 'off' ? '' : `<div class="sec"><span class="k">Vitesse</span><div class="chips">${[['rapide', 'Rapide'], ['normale', 'Normale'], ['lente', 'Lente']].map(([k, v]) => `<button class="chip" data-speed="${k}" aria-pressed="${(settings.animSpeed || 'normale') === k}">${v}</button>`).join('')}</div></div>`}
+    <div class="sec"><span class="k">Espacement des notes</span><div class="chips">${NB_GAPS.map(([k, v]) => `<button class="chip" data-nbgap="${k}" aria-pressed="${(settings.nbGap || 'normal') === k}">${v}</button>`).join('')}</div></div>
     ${nbSettingsExtra()}`;
   if (sheetKind === 'settings') { setSheet(html); return; }
   openSheet('settings', html);
@@ -242,6 +243,7 @@ document.addEventListener('click', e => {
   else if (q('[data-nb-sync]')) NBSync.run();
   else if (q('[data-nb-check]')) { nbUpd = { status: 'checking' }; nbRefreshSettings(); Promise.resolve(NBHost.update.check()).then(s => s && nbOnUpdate(s)); }
   else if (q('[data-nb-install]')) NBHost.update.install();
+  else if (q('[data-nbgap]')) { settings.nbGap = q('[data-nbgap]').dataset.nbgap; persist(); relayout(); openSettings(); if (window.inkify) inkify(document.getElementById('sheet')); }
 });
 
 /* ---------- la synchro automatique ---------- */

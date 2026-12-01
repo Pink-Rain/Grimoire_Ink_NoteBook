@@ -112,6 +112,8 @@ body { padding: 0 !important; margin: 0; }
 
 /* dans tagParts (les visuels d'étiquettes), chaque valeur montre son dessin s'il y en a un (la case) */
 const FN_PATCHES = [
+  ['l’espacement des notes suit le réglage (Réglages › Espacement des notes), partout où les notes se rangent', (c) =>
+    c.split('gap = phone ? 12 : 20, min = phone ? 150 : 250;').join('gap = Math.round((phone ? 12 : 20) * nbGapK()), min = phone ? 150 : 250;')],
   ['les visuels d’étiquettes montrent la case dessinée', (c) => {
     const a = c.indexOf('function tagParts(note) {'), b = c.indexOf('\n}\n', a);
     if (a < 0 || b < 0) return c;

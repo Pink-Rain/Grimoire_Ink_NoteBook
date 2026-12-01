@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.5.3",
+    "date": "2026-12-01",
+    "changes": [
+      "Réglages › Espacement des notes : Serré, Normal, Aéré ou Très aéré (un réglage par appareil)."
+    ]
+  },
+  {
     "version": "0.5.2",
     "date": "2026-12-01",
     "changes": [
