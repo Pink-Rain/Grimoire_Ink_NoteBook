@@ -96,6 +96,16 @@ document.addEventListener('change', e => {
   nbTagSave(n);
 });
 
+/* la case sur la ligne du titre : un toucher la coche (sur la page, ou dans l'aperçu du formulaire) */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-nbcasetoggle]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const [id, i] = b.dataset.nbcasetoggle.split(':'), inForm = !!b.closest('#sheet') && form.note && form.note.id === id;
+  const n = inForm ? form.note : db.notes.find(x => x.id === id); if (!n || !n.tagv[+i]) return;
+  n.tagv[+i].v = !n.tagv[+i].v;
+  if (inForm) { touchF(); refreshForm(); } else { touch(n); persist(); const y = view.scrollTop; render(); view.scrollTop = y; }
+}, true);
+
 /* ============ les favorites ============ */
 function nbFavRow(n) {
   return `<div class="rgsec"><span class="k2">Favorite</span><div class="famrow">${[['0', 'Non'], ['1', 'Oui']].map(([v, l]) => `<button class="famb" data-nbfav="${v}" aria-current="${!!n.fav === (v === '1')}">${l}</button>`).join('')}</div></div>`;
@@ -145,21 +155,22 @@ function nbRuleText(pg) {
    toucher une page l'ouvre ; double-clic (appui long au téléphone) sur un titre le renomme ; ⋮⋮ glisse ;
    + ajoute (au bout d'un chapitre : une page ou un sous-chapitre ; en bas : un chapitre ou une page) ;
    règle (pages) ; ✕ corbeille. Les gestes n'apparaissent qu'au survol (pâles au téléphone). */
-function nbToc(b) {
+function nbToc(b, edit = true) {
   const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
-  const acts = x => `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
+  const acts = x => !edit ? '' : `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
   const row = (x, d, num) => {
     const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = isPg && nbRuleText(x);
-    const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}" data-nd="${x.id}" style="--d:${d}">
-        <span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
-        <span class="t" data-nbname="${x.id}" ${isPg ? `data-nbopen="${x.id}"` : ''}>${num ? `<span class="num">${num}.</span>` : ''}${name}</span>${rule ? `<span class="k2 nbrule">${esc(rule)}</span>` : ''}
+    const first = !isPg && (function f(id) { for (const c of children(b.id, id)) { if (c.kind === 'page') return c.id; const r = f(c.id); if (r) return r; } })(x.id);
+    const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}${edit ? '' : ' ro'}" data-nd="${x.id}" style="--d:${d}">
+        ${edit ? `<span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>` : ''}
+        <span class="t" ${edit ? `data-nbname="${x.id}"` : ''} ${isPg ? `data-nbopen="${x.id}"` : first ? `data-nbopen="${first}"` : ''}>${num ? `<span class="num">${num}.</span>` : ''}${name}</span>${rule ? `<span class="k2 nbrule">${esc(rule)}</span>` : ''}
         <span class="lead"></span><span class="n">${(isPg ? notesOf(x.id).length : nn(x.id)) || ''}</span>${acts(x)}</div>`;
     return isPg ? line : `<div class="nbtocg">${line}${children(b.id, x.id).map(k => row(k, d + 1, '')).join('')}</div>`;
   };
   let k = 0;
   const top = children(b.id, null);
-  return `<div class="nbsom nbtocs">${top.map(x => row(x, 0, x.kind === 'page' ? '' : ++k)).join('') || '<p class="hint">Pas encore de chapitre ni de page.</p>'}
-    <div class="nbrow nbend" data-nd="" style="--d:0"><button class="nbplus" data-nbadd="" aria-label="Ajouter un chapitre ou une page" title="Ajouter">+</button></div></div>`;
+  return `<div class="nbsom nbtocs${edit ? '' : ' ro'}">${top.map(x => row(x, 0, x.kind === 'page' ? '' : ++k)).join('') || `<p class="hint">Pas encore de chapitre${edit ? ' ni de page' : ' : on les crée dans Atelier › Sommaire'}.</p>`}
+    ${edit ? `<div class="nbrow nbend" data-nd="" style="--d:0"><button class="nbplus" data-nbadd="" aria-label="Ajouter un chapitre ou une page" title="Ajouter">+</button></div>` : ''}</div>`;
 }
 const nbSommaireHTML = nbToc;
 const nbRT0 = renderTags;
@@ -199,6 +210,7 @@ document.addEventListener('click', e => {
   const t = e.target.closest('[data-nbopen]'); if (!t || t.contentEditable === 'true') return;
   if (nbPress && nbPress.long) { nbPress = null; return; }
   e.stopPropagation(); const id = t.dataset.nbopen;
+  if (!t.dataset.nbname) { goPage(id); return; }
   setTimeout(() => { if (t.contentEditable !== 'true') goPage(id); }, 260);   /* laisse la place au double-clic */
 }, true);
 document.addEventListener('dblclick', () => {}, true);
@@ -373,7 +385,7 @@ function nbModNotes(m, bookId) {
 }
 const nbWhere = n => { const pg = nodeById(n.pageId); return pg ? (pg.title || 'Page sans nom') : ''; };
 function nbModBody(m, b) {
-  if (m.kind === 'sommaire') return nbToc(b);
+  if (m.kind === 'sommaire') return nbToc(b, false);   /* sur la page de garde : un sommaire à lire, qu'on touche pour aller à la page */
   if (m.kind === 'resume') return `<div class="bkresume" contenteditable="true" data-bk-resume data-ph="De quoi parle ce livre ?">${esc(b.resume || '')}</div>`;
   const ns = nbModNotes(m, b.id);
   return ns.length ? `<div class="mosaic">${ns.map((n, i) => noteHTML(n, { idx: i, src: nbWhere(n) })).join('')}</div>`
@@ -542,6 +554,11 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbtrow { display: grid; gap: 4px; }
 .nbcase { display: inline-block; width: 15px; height: 15px; vertical-align: -2px; }
 .nbcase svg { width: 15px; height: 15px; overflow: visible; display: block; }
+.nbcaseline { display: flex; align-items: flex-start; gap: 10px; }
+.nbcaseline .nbcases { display: flex; gap: 6px; flex: none; padding-top: 3px; }
+.nbcaseline .nbcasecontent { flex: 1; min-width: 0; display: grid; gap: 9px; }
+.nbcasetitle { padding: 0; line-height: 0; }
+.nbcasetitle .nbcase, .nbcasetitle .nbcase svg { width: 17px; height: 17px; }
 .tg-tampon .nbcase, .tg-tampon .nbcase svg { width: 9px; height: 9px; vertical-align: 0; }
 .tg-tampon .v .nbcase { margin-top: 1px; }
 .popt.nbcasebtn, .famb.nbcasebtn { opacity: 1; padding: 6px 2px; }
@@ -568,6 +585,12 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbrow .n { font-family: var(--f-mono); font-size: 11px; opacity: .55; min-width: 1ch; }
 .nbrow .nbrule { opacity: .55; font-size: 9px; }
 .nbtocg { display: grid; gap: 1px; margin-bottom: 6px; }
+.nbsom.ro .nbrow { padding-left: calc(var(--d) * 20px); }
+.nbsom.ro .nbrow.ch { padding-top: 6px; }
+.nbsom.ro .nbrow.ch .t { font-size: 19px; cursor: pointer; }
+.nbsom.ro .nbrow .t[data-nbopen] { cursor: pointer; }
+.nbsom.ro .nbrow.ch .t:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.nbsom.ro .nbtocg { margin-bottom: 10px; }
 .nbrow.nbmoving { opacity: .3; }
 .nbrow.nb-before { border-top-color: currentColor; }
 .nbrow.nb-after { border-bottom-color: currentColor; }

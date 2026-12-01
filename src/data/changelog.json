@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.5.2",
+    "date": "2026-12-01",
+    "changes": [
+      "La case à cocher se pose sur la ligne du titre de la note, à gauche ; on la coche en la touchant.",
+      "Sur la page de garde, le Sommaire est un sommaire à lire : toucher une page l’ouvre, toucher un chapitre ouvre sa première page. On crée, renomme, déplace et supprime dans Atelier › Sommaire."
+    ]
+  },
+  {
     "version": "0.5.1",
     "date": "2026-12-01",
     "changes": [

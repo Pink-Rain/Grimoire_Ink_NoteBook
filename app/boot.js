@@ -11,6 +11,16 @@
   window.nbCaseHTML = function (on, seed) {
     return '<span class="nbcase" aria-label="' + (on ? 'oui' : 'non') + '">' + window.Ink.checkSVG(on, seed || 7) + '</span>';
   };
+  /* les étiquettes « Case à cocher » d'une note : sur la ligne de son titre (ou de sa première ligne), à gauche ;
+     on les coche en les touchant (organiser.js) */
+  window.nbCaseWrap = function (note, inner) {
+    var tv = (note.tagv || []), boxes = '';
+    tv.forEach(function (tg, i) {
+      var t = tg.t && typeof typeById === 'function' ? typeById(tg.t) : null;   /* typeById : défini par la maquette */
+      if (t && t.kind === 'case') boxes += '<button class="nbcasetitle" data-nbcasetoggle="' + note.id + ':' + i + '" title="' + String(t.name).replace(/"/g, '&quot;') + '" aria-label="' + String(t.name).replace(/"/g, '&quot;') + (tg.v ? ' : cochée' : ' : pas cochée') + '">' + window.nbCaseHTML(!!tg.v, note.seed + i) + '</button>';
+    });
+    return boxes ? '<div class="nbcaseline"><span class="nbcases">' + boxes + '</span><div class="nbcasecontent">' + inner + '</div></div>' : inner;
+  };
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
