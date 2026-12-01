@@ -4,8 +4,8 @@ Tout ce que **toi** tu dois faire côté comptes, dans l'ordre. Le code, c'est m
 
 | Quoi | Pour quoi | Coût | Quand |
 |---|---|---|---|
-| **GitHub** (Partie 1) | la page de présentation, la fabrication du .exe et de l'APK, les mises à jour | gratuit | **maintenant**, ≈ 10 min |
-| **Google Cloud** (Partie 2) | la synchro PC ↔ téléphone par ton Drive | gratuit, sans carte | **maintenant**, ≈ 20 min |
+| **GitHub** (Partie 1) | la page de présentation, la fabrication du .exe et de l'APK, les mises à jour | gratuit | ✅ fait le 1er décembre 2026 |
+| **Google Cloud** (Partie 2) | la synchro PC ↔ téléphone par ton Drive | gratuit, sans carte | ✅ fait le 1er décembre 2026 |
 | Google Play Console (Partie 3) | publier sur le Play Store | 25 $ une seule fois | plus tard, je te dirai |
 
 À savoir : **le téléchargement et les mises à jour automatiques ne passent pas par Google**. Ils passent par
