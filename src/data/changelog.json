@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.4",
+    "date": "2026-12-01",
+    "changes": [
+      "Règles de pages selon la date (étiquette Date, ou Créée le / Modifiée le) : Passé, Aujourd’hui, À venir, Cette semaine, Ce mois-ci, Sans date. Les notes des pages liées changent de page d’elles-mêmes quand le temps passe ; une note posée sur « Aujourd’hui » prend la date du jour.",
+      "Règles selon une case à cocher : Cochée / Pas cochée (deux pages liées « À faire » et « Fait » : on coche, la note change de page).",
+      "Pages miroir : aussi selon un nombre (plus que / moins que), une note (au moins…) ou un mot dans un texte.",
+      "Dans Atelier › Sommaire, la règle d’une page s’écrit sous son titre (elle s’écrasait au téléphone). Le sommaire de la page de garde ne l’affiche plus."
+    ]
+  },
+  {
     "version": "0.5.3",
     "date": "2026-12-01",
     "changes": [

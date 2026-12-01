@@ -145,12 +145,6 @@ renderTrash = function () {
 document.addEventListener('click', e => { const b = e.target.closest('[data-nbrestore]'); if (b) { e.stopPropagation(); nbRestoreNode(b.dataset.nbrestore); } }, true);
 
 /* ============ Atelier › Sommaire : déplacer, supprimer, règles des pages ============ */
-function nbRuleText(pg) {
-  const r = pg.rule; if (!r || !r.mode) return '';
-  const t = typeById(r.tag), val = t && r.val ? fmtValue(t, t.kind === 'multi' ? [r.val] : r.val) : 'toutes les valeurs';
-  if (!t) return '';
-  return r.mode === 'lie' ? `liée · ${t.name} = ${val}` : `miroir · ${t.name}${r.val ? ' = ' + val : ''} · ${r.scope === 'livre' ? 'tout le livre' : 'ce chapitre'}`;
-}
 /* LE sommaire (un seul, le même dans le module Sommaire de la page de garde et dans Atelier › Sommaire) :
    toucher une page l'ouvre ; double-clic (appui long au téléphone) sur un titre le renomme ; ⋮⋮ glisse ;
    + ajoute (au bout d'un chapitre : une page ou un sous-chapitre ; en bas : un chapitre ou une page) ;
@@ -159,7 +153,7 @@ function nbToc(b, edit = true) {
   const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
   const acts = x => !edit ? '' : `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
   const row = (x, d, num) => {
-    const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = isPg && nbRuleText(x);
+    const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = edit && isPg && nbRuleText(x);
     const first = !isPg && (function f(id) { for (const c of children(b.id, id)) { if (c.kind === 'page') return c.id; const r = f(c.id); if (r) return r; } })(x.id);
     const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}${edit ? '' : ' ro'}" data-nd="${x.id}" style="--d:${d}">
         ${edit ? `<span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>` : ''}
@@ -261,63 +255,152 @@ function nbDragEnd(e) {
 document.addEventListener('pointerup', nbDragEnd);
 document.addEventListener('pointercancel', nbDragEnd);
 
-/* ============ les règles des pages ============ */
+/* ============ les règles des pages ============
+   page.rule = { mode: 'lie' | 'miroir', tag, op, val, scope }
+   Selon la sorte d'étiquette :
+   - Choix : op 'eq' (une valeur ; en miroir, aucune valeur = « toutes ») ;
+   - Case à cocher : op 'coche' | 'pascoche' ;
+   - Date, Automatique (créée / modifiée le) : op 'passe' | 'auj' | 'avenir' | 'semaine' | 'mois' | 'sansdate' ;
+   - en miroir seulement : Nombre (op 'plus' | 'moins', val nombre), Note (op 'min', val n), Texte (op 'contient', val mot),
+     et toutes les autres : op 'a' (la note porte l'étiquette).
+   Pages liées : Choix, Case à cocher, Date et Automatique. */
+const NB_DATE_OPS = [['passe', 'Passé'], ['auj', 'Aujourd’hui'], ['avenir', 'À venir'], ['semaine', 'Cette semaine'], ['mois', 'Ce mois-ci'], ['sansdate', 'Sans date']];
+const NB_LIE_KINDS = ['choix', 'multi', 'case', 'date', 'auto'];
+const nbOpsOf = t => t.kind === 'case' ? [['coche', 'Cochée'], ['pascoche', 'Pas cochée']]
+  : t.kind === 'date' || t.kind === 'auto' ? NB_DATE_OPS
+    : t.kind === 'nombre' ? [['plus', 'Plus que'], ['moins', 'Moins que']]
+      : t.kind === 'note' ? [['min', 'Au moins']]
+        : t.kind === 'texte' ? [['contient', 'Contient']]
+          : t.kind === 'choix' || t.kind === 'multi' ? [['eq', 'Valeur']] : [['a', 'La porte']];
+function nbRuleText(pg) {
+  const r = pg.rule; if (!r || !r.mode) return '';
+  const t = typeById(r.tag); if (!t) return '';
+  const op = r.op || (t.kind === 'choix' || t.kind === 'multi' ? 'eq' : 'a');
+  let cond = '';
+  if (op === 'eq') cond = r.val ? ' = ' + ((t.values || []).find(v => v.id === r.val) || {}).label : '';
+  else if (op === 'min') cond = ' ≥ ' + (r.val || 1);
+  else if (op === 'plus') cond = ' > ' + (r.val ?? '…');
+  else if (op === 'moins') cond = ' < ' + (r.val ?? '…');
+  else if (op === 'contient') cond = ' contient « ' + (r.val || '…') + ' »';
+  else if (op !== 'a') cond = ' · ' + ([...NB_DATE_OPS, ['coche', 'cochée'], ['pascoche', 'pas cochée']].find(x => x[0] === op) || [, ''])[1].toLowerCase();
+  return r.mode === 'lie' ? `liée · ${t.name}${cond}` : `miroir · ${t.name}${cond} · ${r.scope === 'livre' ? 'tout le livre' : 'ce chapitre'}`;
+}
 function nbTypesAt(pg) {
   const up = pathOf(pg.id).map(c => c.id);
   return db.tagTypes.filter(t => !t.deleted && t.bookId === pg.bookId && (t.nodeId == null || up.includes(t.nodeId)));
 }
 function nbRuleHTML(pg) {
-  const r = pg.rule || {}, mode = r.mode || '', types = nbTypesAt(pg), t = typeById(r.tag);
+  const r = pg.rule || {}, mode = r.mode || '', t = typeById(r.tag);
+  const types = nbTypesAt(pg).filter(x => mode !== 'lie' || NB_LIE_KINDS.includes(x.kind));
   let h = `<span class="k">Règle de « ${esc(pg.title || 'Page sans nom')} »</span>
     <div class="famrow">${[['', 'Aucune'], ['lie', 'Liée'], ['miroir', 'Miroir']].map(([k, l]) => `<button class="famb" data-nbrmode="${k}" aria-current="${mode === k}">${l}</button>`).join('')}</div>`;
-  if (mode === 'lie') h += `<p class="hint">Les pages liées d’un même chapitre se partagent leurs notes : une note va sur la page dont la valeur est la sienne. Une note posée ici prend cette valeur.</p>`;
-  if (mode === 'miroir') h += `<p class="hint">La page montre aussi les notes qui portent l’étiquette, sans les déplacer. On les modifie ici ou chez elles.</p>
+  if (mode === 'lie') h += `<p class="hint">Les pages liées d’un même chapitre se partagent leurs notes : chaque note va sur la page dont la règle est la sienne.</p>`;
+  if (mode === 'miroir') h += `<p class="hint">La page montre aussi, sans les déplacer, les notes qui suivent la règle. On les modifie ici ou chez elles.</p>
     <span class="k2">Où chercher</span><div class="famrow">${[['parent', 'Ce chapitre'], ['livre', 'Tout le livre']].map(([k, l]) => `<button class="famb" data-nbrscope="${k}" aria-current="${(r.scope || 'parent') === k}">${l}</button>`).join('')}</div>`;
-  if (mode) {
-    h += `<span class="k2">Étiquette</span><div class="famrow">${types.map(x => `<button class="famb" data-nbrtag="${x.id}" aria-current="${r.tag === x.id}">${esc(x.name)}</button>`).join('') || '<span class="hint">Aucune étiquette déclarée ici (Atelier › Étiquettes).</span>'}</div>`;
-    if (t && (t.kind === 'choix' || t.kind === 'multi')) h += `<span class="k2">Valeur</span><div class="famrow">${mode === 'miroir' ? `<button class="famb" data-nbrval="" aria-current="${!r.val}">Toutes</button>` : ''}${t.values.map(v => `<button class="famb" data-nbrval="${v.id}" aria-current="${r.val === v.id}">${esc(v.label)}</button>`).join('')}</div>`;
-    else if (t && mode === 'lie') h += `<p class="hint">Une page liée suit une étiquette Choix.</p>`;
+  if (!mode) return h;
+  h += `<span class="k2">Étiquette</span><div class="famrow">${types.map(x => `<button class="famb" data-nbrtag="${x.id}" aria-current="${r.tag === x.id}">${esc(x.name)}</button>`).join('') || `<span class="hint">${mode === 'lie' ? 'Pas d’étiquette Choix, Case à cocher ou Date déclarée ici (Atelier › Étiquettes).' : 'Aucune étiquette déclarée ici (Atelier › Étiquettes).'}</span>`}</div>`;
+  if (!t) return h;
+  const ops = nbOpsOf(t), op = r.op || ops[0][0];
+  if (t.kind === 'choix' || t.kind === 'multi') {
+    h += `<span class="k2">Valeur</span><div class="famrow">${mode === 'miroir' ? `<button class="famb" data-nbrval="" aria-current="${!r.val}">Toutes</button>` : ''}${(t.values || []).map(v => `<button class="famb" data-nbrval="${v.id}" aria-current="${r.val === v.id}">${esc(v.label)}</button>`).join('')}</div>`;
+  } else if (ops.length > 1 || ['min', 'contient'].includes(op)) {
+    h += `<span class="k2">Condition</span><div class="famrow">${ops.map(([k, l]) => `<button class="famb" data-nbrop="${k}" aria-current="${op === k}">${l}</button>`).join('')}</div>`;
+    if (t.kind === 'nombre') h += `<label class="field ink" data-ink="line"><input data-nbrnum type="number" inputmode="decimal" value="${r.val ?? ''}" placeholder="Nombre"></label>`;
+    if (t.kind === 'texte') h += `<label class="field ink" data-ink="line"><input data-nbrtxt value="${esc(r.val || '')}" placeholder="Un mot" autocomplete="off"></label>`;
+    if (t.kind === 'note') { const N = Math.max(1, +(t.opts || {}).max || 5); h += `<div class="famrow">${Array.from({ length: N }, (_, k) => `<button class="famb" data-nbrval="${k + 1}" aria-current="${+r.val === k + 1}">${k + 1}</button>`).join('')}</div>`; }
   }
   return h;
 }
 function nbRuleOpen(anchor, pg) { nbPopOpen(anchor, nbRuleHTML(pg)); nbPop.page = pg; }
+function nbRuleChanged(pg) {
+  touch(pg); nbRehome(); persist();
+  const y = view.scrollTop; render(); view.scrollTop = y;
+  const a = $(`[data-nbrule="${pg.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
+  nbPopFill(nbRuleHTML(pg));
+}
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
-  const pg = nbPop.page, r = pg.rule = pg.rule || {};
-  if (b.dataset.nbrmode != null) { r.mode = b.dataset.nbrmode || null; if (!r.mode) delete pg.rule; }
-  else if (b.dataset.nbrscope) r.scope = b.dataset.nbrscope;
-  else if (b.dataset.nbrtag) { r.tag = b.dataset.nbrtag; r.val = null; }
-  else if (b.dataset.nbrval != null) r.val = b.dataset.nbrval || null;
+  const pg = nbPop.page, r = pg.rule = pg.rule || {}, d = b.dataset;
+  if (d.nbrmode != null) { r.mode = d.nbrmode || null; if (!r.mode) delete pg.rule; else if (r.mode === 'lie' && r.tag && !NB_LIE_KINDS.includes((typeById(r.tag) || {}).kind)) { r.tag = null; r.op = null; r.val = null; } }
+  else if (d.nbrscope) r.scope = d.nbrscope;
+  else if (d.nbrtag) { r.tag = d.nbrtag; const t = typeById(r.tag); r.op = nbOpsOf(t)[0][0]; r.val = t.kind === 'note' ? 1 : null; }
+  else if (d.nbrop) { r.op = d.nbrop; }
+  else if (d.nbrval != null) { const t = typeById(r.tag); r.val = t && t.kind === 'note' ? +d.nbrval : (d.nbrval || null); }
   else return;
-  touch(pg); nbRehome(); persist();
-  const y = view.scrollTop; render(); view.scrollTop = y;
-  const a = $(`[data-nbrule="${pg.id}"]`, view); if (a) nbPop.anchor = a;
-  nbPopFill(nbRuleHTML(pg));
+  nbRuleChanged(pg);
+});
+document.addEventListener('change', e => {
+  if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
+  const pg = nbPop.page, r = pg.rule || {};
+  if (e.target.matches('[data-nbrnum]')) r.val = e.target.value === '' ? null : +e.target.value;
+  else if (e.target.matches('[data-nbrtxt]')) r.val = e.target.value.trim() || null;
+  else return;
+  nbRuleChanged(pg);
 });
 
-/* une note vaut-elle la règle ? */
-function nbMatches(n, r) {
-  const tg = (n.tagv || []).find(x => x.t === r.tag); if (!tg) return false;
-  if (!r.val) return tg.v != null && !(Array.isArray(tg.v) && !tg.v.length) && tg.v !== '';
-  return Array.isArray(tg.v) ? tg.v.includes(r.val) : tg.v === r.val;
+/* une note suit-elle la règle ? */
+const nbDay = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+function nbDateOf(n, t, tg) {
+  if (t.kind === 'auto') return new Date(((t.opts || {}).auto === 'modifie' ? n.updatedAt : n.createdAt));
+  const v = tg && tg.v; if (!v || !v.d) return null;
+  const [y, m, d] = String(v.d).split('-').map(Number); return y ? new Date(y, (m || 1) - 1, d || 1) : null;
 }
-/* les pages liées : chaque note va sur la page qui correspond à sa valeur ; une note posée sur une page liée prend sa valeur */
+function nbDateIn(dt, op) {
+  if (op === 'sansdate') return !dt;
+  if (!dt) return false;
+  const today = nbDay(new Date()), day = nbDay(dt);
+  if (op === 'passe') return day < today;
+  if (op === 'auj') return +day === +today;
+  if (op === 'avenir') return day > today;
+  if (op === 'semaine') { const lun = new Date(today); lun.setDate(today.getDate() - ((today.getDay() + 6) % 7)); const dim = new Date(lun); dim.setDate(lun.getDate() + 6); return day >= lun && day <= dim; }
+  if (op === 'mois') return day.getFullYear() === today.getFullYear() && day.getMonth() === today.getMonth();
+  return false;
+}
+function nbMatches(n, r) {
+  const t = typeById(r.tag); if (!t) return false;
+  const tg = (n.tagv || []).find(x => x.t === r.tag), v = tg ? tg.v : null;
+  const empty = v == null || v === '' || (Array.isArray(v) && !v.length);
+  const op = r.op || (t.kind === 'choix' || t.kind === 'multi' ? 'eq' : 'a');
+  switch (op) {
+    case 'eq': if (!tg || empty) return false; return !r.val || (Array.isArray(v) ? v.includes(r.val) : v === r.val);
+    case 'coche': return !!(tg && v);
+    case 'pascoche': return !!tg && !v;
+    case 'passe': case 'auj': case 'avenir': case 'semaine': case 'mois': case 'sansdate':
+      if (t.kind !== 'auto' && !tg) return false;
+      return nbDateIn(nbDateOf(n, t, tg), op);
+    case 'plus': return !empty && r.val != null && +v > +r.val;
+    case 'moins': return !empty && r.val != null && +v < +r.val;
+    case 'min': return !empty && +v >= +(r.val || 1);
+    case 'contient': { if (!tg || empty || !r.val) return false; const s = (Array.isArray(v) ? v.join(' ') : String(v)).toLowerCase(); return s.includes(String(r.val).toLowerCase()); }
+    default: return !!tg && !empty;
+  }
+}
+/* une note posée sur une page liée, sans valeur, prend celle de la page quand c'est possible */
+function nbGiveValue(n, t, r) {
+  let tg = (n.tagv || []).find(x => x.t === t.id);
+  const empty = !tg || tg.v == null || (Array.isArray(tg.v) && !tg.v.length) || (t.kind === 'date' && !(tg.v || {}).d);
+  if (!empty) return false;
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let v;
+  if ((t.kind === 'choix' || t.kind === 'multi') && r.val) v = t.kind === 'multi' ? [r.val] : r.val;
+  else if (t.kind === 'case') v = r.op === 'coche';
+  else if (t.kind === 'date' && r.op === 'auj') v = { ...((tg && tg.v) || {}), d: iso(new Date()) };
+  else return false;
+  if (!tg) { tg = { t: t.id, v: null }; (n.tagv = n.tagv || []).push(tg); }
+  tg.v = v; touch(n); return true;
+}
+/* les pages liées : chaque note va sur la page dont la règle est la sienne (même quand le temps passe, pour les dates) */
 function nbRehome() {
   let moved = false;
   const groups = new Map();
-  db.nodes.filter(p => p.kind === 'page' && !p.deleted && p.rule && p.rule.mode === 'lie' && p.rule.tag && p.rule.val)
+  db.nodes.filter(p => p.kind === 'page' && !p.deleted && p.rule && p.rule.mode === 'lie' && p.rule.tag)
     .forEach(p => { const k = p.bookId + '|' + (p.parentId || '') + '|' + p.rule.tag; (groups.get(k) || groups.set(k, []).get(k)).push(p); });
   groups.forEach(pages => {
     const ids = new Set(pages.map(p => p.id)), t = typeById(pages[0].rule.tag); if (!t) return;
     db.notes.filter(n => !n.deleted && ids.has(n.pageId)).forEach(n => {
       const home = pages.find(p => p.id === n.pageId);
-      let tg = (n.tagv || []).find(x => x.t === t.id);
-      const empty = !tg || tg.v == null || (Array.isArray(tg.v) && !tg.v.length);
-      if (empty) {   /* posée ici sans valeur : elle prend celle de la page */
-        if (!tg) { tg = { t: t.id, v: null }; (n.tagv = n.tagv || []).push(tg); }
-        tg.v = t.kind === 'multi' ? [home.rule.val] : home.rule.val; touch(n); moved = true; return;
-      }
+      if (nbGiveValue(n, t, home.rule)) moved = true;
       if (nbMatches(n, home.rule)) return;
       const dest = pages.find(p => nbMatches(n, p.rule));
       if (dest) { n.pageId = dest.id; touch(n); moved = true; }
@@ -407,6 +490,7 @@ function nbArrangeSVG(on) {
 }
 renderBook = function () {
   const b = bookById(state.book); if (!b) { state.view = 'library'; return renderLibrary(); }
+  if (nbRehome()) persist();
   const all = db.nodes.filter(n => n.bookId === b.id && !n.deleted), pages = all.filter(n => n.kind === 'page');
   const mods = nbGarde(b.id);
   view.innerHTML = `<header class="pagehead nbgardehead"><div class="crumb"><button data-go-lib>Bibliothèque</button></div>
@@ -583,7 +667,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbrow .t[contenteditable="true"] { outline: none; text-decoration: underline dotted; text-underline-offset: 4px; cursor: text; opacity: 1; }
 .nbrow .lead { flex: 1; min-width: 12px; border-bottom: 1px dotted var(--ink-35, rgba(127,127,127,.45)); transform: translateY(-4px); }
 .nbrow .n { font-family: var(--f-mono); font-size: 11px; opacity: .55; min-width: 1ch; }
-.nbrow .nbrule { opacity: .55; font-size: 9px; }
+.nbrow { flex-wrap: wrap; }
+.nbrow .nbrule { opacity: .55; font-size: 9px; order: 10; flex-basis: 100%; margin-top: -1px; }
 .nbtocg { display: grid; gap: 1px; margin-bottom: 6px; }
 .nbsom.ro .nbrow { padding-left: calc(var(--d) * 20px); }
 .nbsom.ro .nbrow.ch { padding-top: 6px; }
