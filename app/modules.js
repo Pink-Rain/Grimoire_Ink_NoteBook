@@ -142,7 +142,13 @@ nbModSetHTML = function (m, L) {
   } else h = nbSet0(m, L);
   const L2 = L, styles = (db.styles || []).filter(s => !s.deleted && s.bookId === L2.b.id), others = nbGarde(L2.key).filter(x => x.id !== m.id && !x.soir);
   h += `<span class="k">L’allure</span>`;
-  if (styles.length) h += `<span class="k2">Style</span>${nbFam([['style:', 'Aucun'], ...styles.map(s => ['style:' + s.id, s.name])], 'data-nbms', v => v === 'style:' + (m.style || ''))}`;
+  /* l'allure d'un module, comme celle d'une note : un contour, un fond, des autocollants ; chacun au choix, ou rien */
+  const lk = m.look || {}, fams = [['frequents', 'Les plus utilisés'], ...Object.entries(ENC_M.familles_autocollants)], fam = (nbPop && nbPop.stkFam) || 'frequents';
+  h += `<span class="k2">Contour</span>${nbFam([['contour:', 'Aucun'], ...Object.entries(CONTOURS).map(([k, l]) => ['contour:' + k, l])], 'data-nbmlook', v => v === 'contour:' + (lk.contour || ''))}
+    <span class="k2">Fond</span>${nbFam([['fond:', 'Aucun'], ...Object.entries(FONDS).filter(([k]) => !['aucun', 'ecolier', 'ecolier-plume'].includes(k)).map(([k, l]) => ['fond:' + k, l])], 'data-nbmlook', v => v === 'fond:' + (lk.fond && lk.fond !== 'aucun' ? lk.fond : ''))}
+    <span class="k2">Autocollants${(m.stickers || []).length ? ` · ${m.stickers.length} posé${m.stickers.length > 1 ? 's' : ''} <button class="tlink" data-nbmstkclr>les retirer</button>` : ''}</span>
+    <div class="famrow">${fams.map(([k, l]) => `<button class="famb" data-nbmstkfam="${k}" aria-current="${fam === k}">${esc(l)}</button>`).join('')}</div><div class="stkgrid nbmstkgrid">${stickerRowHTML('', fam, 'data-nbmstkadd')}</div>`;
+  if (styles.length) h += `<span class="k2">Ou reprendre un style de l’Atelier</span>${nbFam(styles.map(s => ['style:' + s.id, s.name]), 'data-nbmlook', v => false)}`;
   if (['recent', 'fav', 'type', 'media', 'tag', 'pick', 'notes', 'une', 'pioche'].includes(m.kind)) {
     h += `<span class="k2">Taille des notes</span>${nbFam([['taille:', 'Normale'], ['taille:petite', 'Petite'], ['taille:mini', 'Toute petite']], 'data-nbms', v => v === 'taille:' + (m.taille || ''))}`;
     if (m.kind !== 'une' && m.kind !== 'pioche') h += `<span class="k2">Ligne de résumé</span><div class="famrow">${nbLieuTypes(L2).map(t => `<button class="famb" data-nbmres="${t.id}" aria-current="${(m.resume || []).includes(t.id)}">${esc(t.name)}</button>`).join('') || '<span class="hint">Aucune étiquette ici.</span>'}</div>`;
@@ -202,23 +208,47 @@ function nbSpanSVG(s) {
   out += FILL(handBlob(Math.max(3, 24 * s / 6 - 2), 5, 80 + s, .4, 1.5, 1.5), .85);
   return `<svg class="nbspan" viewBox="-1 -1 26 10" aria-hidden="true">${out}</svg>`;
 }
+const nbHasLook = m => !!(m.style || (m.look && ((m.look.contour && CONTOURS[m.look.contour]) || (m.look.fond && m.look.fond !== 'aucun'))) || (m.stickers && m.stickers.length));
+function nbModLook(m) { if (m.look || m.stickers) return { look: { contour: (m.look || {}).contour || null, fond: (m.look || {}).fond || 'aucun' }, stickers: m.stickers || [] }; const st = m.style && styleById(m.style); return st ? { look: st.look, stickers: st.stickers || [] } : null; }
 function nbModStyle(el, tries = 0) {
-  const st = styleById(el.dataset.nbstyle); if (!st) return;
+  const m = nbGarde(nbLieu().key).find(x => x.id === el.dataset.nbmod), st = m && nbModLook(m); if (!st) return;
   const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
   let ink = $(':scope > .nbmink', el); if (!ink) { el.insertAdjacentHTML('afterbegin', `<div class="nbmink inkl"></div><div class="stks nbmstk"></div>`); ink = $(':scope > .nbmink', el); }
   const html = inkLayers(st.look, w + 24, h + 24, hash(el.dataset.nbmod));
   if (html === null) { if (tries < 8) setTimeout(() => nbModStyle(el, tries + 1), 250); return; }
   ink.innerHTML = html;
   $(':scope > .nbmstk', el).innerHTML = stickersHTML({ stickers: st.stickers || [] }, false);
+  if ((st.stickers || []).some(x => !paquet(`stk-${x.id}.json`)) && tries < 8) setTimeout(() => nbModStyle(el, tries + 1), 300);
 }
+/* les gestes de l'allure d'un module */
+document.addEventListener('click', e => {
+  if (!nbPop || !nbPop.modset || !nbPop.el.contains(e.target)) return;
+  const b = e.target.closest('[data-nbmlook], [data-nbmstkfam], [data-nbmstkadd], [data-nbmstkclr]'); if (!b) return;
+  e.stopPropagation();
+  const m = nbGarde(nbLieu().key).find(x => x.id === nbPop.modset); if (!m) return;
+  const d = b.dataset;
+  if (d.nbmstkfam) { nbPop.stkFam = d.nbmstkfam; return nbModSetChanged(m); }
+  if (d.nbmstkclr != null) m.stickers = [];
+  else if (d.nbmstkadd) {
+    const a = ENC_M.autocollants[d.nbmstkadd]; if (!a) return;
+    const k = (m.stickers || []).length, spots = [[90, 12], [10, 88], [88, 86], [12, 14], [50, 6], [94, 50]], [x, y] = spots[k % spots.length];
+    m.stickers = [...(m.stickers || []), { id: d.nbmstkadd, tirage: Math.floor(Math.random() * 100000), x, y, largeur: Math.round(a.largeur * .7), hauteur: Math.round(a.hauteur * .7), angle: Math.round((Math.random() - .5) * 24) }];
+  } else {
+    const s = d.nbmlook, i = s.indexOf(':'), key = s.slice(0, i), v = s.slice(i + 1);
+    if (key === 'style') { const st = styleById(v); if (st) { m.look = { contour: st.look.contour, fond: st.look.fond }; m.stickers = (st.stickers || []).map(x => ({ ...x })); } }
+    else { m.look = { ...(m.look || {}), [key]: v || null }; }
+    m.style = null;
+  }
+  nbModSetChanged(m);
+}, true);
 const nbAfter0 = nbAfterGarde;
 nbAfterGarde = function () {
   $$('#view .nbpick1 .note').forEach(el => { el.style.width = '100%'; el.classList.remove('reveal'); ro.observe(el); drawFrame(el); });
   nbAfter0();
-  nbStyleRO.disconnect(); $$('#view .nbmod[data-nbstyle]').forEach(el => { if (el.dataset.nbstyle) { nbModStyle(el); nbStyleRO.observe(el); } });
+  nbStyleRO.disconnect(); $$('#view .nbmod[data-nbstyle="1"]').forEach(el => { nbModStyle(el); nbStyleRO.observe(el); });
   if (nbArrange) { const mods = nbGarde(nbLieu().key); mods.filter(m => m.soir).forEach(m => { const p = $(`#view .nbmod[data-nbmod="${m.soir}"] .nbmhead`); if (p && !$('.nbsoir', p)) p.insertAdjacentHTML('beforeend', `<span class="nbsoir">le soir, à la place de « ${esc(nbModTitle(m))} »</span>`); }); }
 };
-const nbStyleRO = new ResizeObserver(es => es.forEach(e => { if (e.target.dataset && e.target.dataset.nbstyle) nbModStyle(e.target); }));
+const nbStyleRO = new ResizeObserver(es => es.forEach(e => { if (e.target.dataset && e.target.dataset.nbstyle === '1') nbModStyle(e.target); }));
 
 document.head.insertAdjacentHTML('beforeend', `<style id="nb-modules">
 .nbmhead { border-bottom: 0 !important; padding-bottom: 9px !important; }
@@ -226,6 +256,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-modules">
 .nbspans .famb { padding: 2px 3px; } .nbspan { width: 26px; height: 10px; overflow: visible; display: block; }
 .nbmod.nbstyled { padding: 16px 18px 14px; }
 .nbmod > .nbmink { position: absolute; inset: -12px; pointer-events: none; z-index: 0; }
+.nbmstkgrid { max-height: 150px; overflow: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 80%, transparent); mask-image: linear-gradient(#000 80%, transparent); }
+.nbmstkgrid::-webkit-scrollbar { display: none; }
 .nbmod > .nbmstk { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .nbmod > .nbmhead, .nbmod > .nbmbody { position: relative; z-index: 2; }
 .nbmod.nbt-petite .nbmbody .mosaic, .nbmod.nbt-petite .nbune { zoom: .8; }

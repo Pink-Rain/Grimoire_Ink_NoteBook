@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.6.1",
+    "date": "2026-12-01",
+    "changes": [
+      "Tous les modules s’ajoutent : Aujourd’hui, la pioche, le filtre, Ce qui a bougé et la micro-saison ne répondaient pas.",
+      "L’allure d’un module, comme celle d’une note : un contour, un fond, des autocollants, chacun au choix, ou rien (ou un style de l’Atelier pour aller vite). Sommaire et Résumé ont aussi leurs réglages.",
+      "Des pages liées créées d’un coup : on choisit d’où elles prennent leurs notes (leurs sœurs, tout un chapitre, tout le livre) pour toutes à la fois. Dans la règle d’une page liée, « Tout le groupe » règle ensemble les pages liées d’un même chapitre.",
+      "Une note écrite sans lieu dans un livre va dans les Pages volantes de ce livre (et plus dans Notes griffonnées). « En marge » s’appelle maintenant « Pages volantes ». Les pages liées « tout le livre » prennent les Pages volantes dès qu’on les ouvre.",
+      "« Une note attend une place » (et non « Un note »)."
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-01",
     "changes": [

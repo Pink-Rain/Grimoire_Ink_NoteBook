@@ -156,6 +156,9 @@ const PATCHES = [
   ['Observation : titre et légende',
     "const MEDIA = new Set(['calendar', ",
     "const MEDIA = new Set(['observe', 'calendar', "],
+  ['« Une note attend une place » (et non « Un note »)',
+    "const words = ['Aucun', 'Un', 'Deux',",
+    "const words = ['Aucune', 'Une', 'Deux',"],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -182,6 +185,7 @@ body { padding: 0 !important; margin: 0; }
 
 /* dans tagParts (les visuels d'étiquettes), chaque valeur montre son dessin s'il y en a un (la case) */
 const FN_PATCHES = [
+  ['les notes d’un livre sans page sont dans ses « Pages volantes » (et plus « En marge »)', (c) => c.split("'En marge · '").join("'Pages volantes · '").split("small: 'En marge'").join("small: 'Pages volantes'").split('<small>En marge</small>').join('<small>Pages volantes</small>').split('`en marge de « ').join('`dans les pages volantes de « ')],
   ['les notes sans livre s’appellent « Notes griffonnées »', (c) => c.split("'Feuilles volantes'").join("'Notes griffonnées'").split('<span>Feuilles volantes</span>').join('<span>Notes griffonnées</span>').split("'dans les feuilles volantes'").join("'dans les notes griffonnées'")],
   ['l’espacement des notes suit le réglage (Réglages › Espacement des notes), partout où les notes se rangent', (c) =>
     c.split('gap = phone ? 12 : 20, min = phone ? 150 : 250;').join('gap = Math.round((phone ? 12 : 20) * nbGapK()), min = phone ? 150 : 250;')],

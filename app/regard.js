@@ -382,7 +382,8 @@ function nbRuleHTML(pg) {
       <p class="hint">Ce qu’on écrit ici va dans cette page-là, et ce qu’on y change se voit des deux côtés.</p>`;
   }
   if (mode === 'lie') {
-    const ups = pathOf(pg.id).slice().reverse();
+    const ups = pathOf(pg.id).slice().reverse(), sis = nbSistersLie(pg);
+    if (sis.length) h += `<span class="k2">Régler</span>${fam([['0', 'Cette page'], ['1', `Tout le groupe (${sis.length + 1} pages)`]], 'data-nbrgroupe', v => !!(nbPop && nbPop.groupe) === (v === '1'))}${nbPop && nbPop.groupe ? '<p class="hint">« Prend les notes de » et l’aperçu valent pour toutes les pages liées de ce chapitre ; chaque page garde sa propre phrase.</p>' : ''}`;
     h += `<span class="k2">Reçoit</span>${fam([['0', 'Les notes qui…'], ['1', 'Tout le reste']], 'data-nbrreste', v => !!r.reste === (v === '1'))}`;
     if (r.reste) return h + `<p class="nbphrase">${esc(nbRuleText(pg))}</p><p class="hint">Les notes de ses pages sœurs liées qui ne vont sur aucune d’elles viennent ici : c’est le tiroir « divers ».</p>${nbApercuHTML(pg)}`;
     h += `<span class="k2">Prend les notes de</span>${fam([['soeurs', 'Ses pages sœurs'], ...ups.map(c => [c.id, 'Tout « ' + (c.title || 'Chapitre sans nom') + ' »']), ['livre', 'Tout le livre']], 'data-nbrscope', v => (r.scope || 'soeurs') === v)}`;
@@ -397,6 +398,7 @@ function nbApercuHTML(pg) {
   const k = nbRulePreview(pg);
   return `<div class="nbapercu"><p>${k > 1 ? k + ' notes vont changer de page.' : 'Une note va changer de page.'}</p><div class="famrow"><button class="famb" data-nbrapply="tout">Aussi celles déjà là</button><button class="famb" data-nbrapply="prochaines">Seulement les prochaines</button></div></div>`;
 }
+const nbSistersLie = pg => db.nodes.filter(q => q !== pg && q.kind === 'page' && !q.deleted && q.bookId === pg.bookId && (q.parentId || null) === (pg.parentId || null) && q.rule && q.rule.mode === 'lie');
 function nbRuleOpen(anchor, pg) {
   pg.rule = pg.rule || {};
   nbPopOpen(anchor, ''); nbPop.page = pg; nbPop.edit = null;
@@ -420,11 +422,13 @@ document.addEventListener('click', e => {
   if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
   const pg = nbPop.page, r = pg.rule = pg.rule || {}, d = b.dataset;
+  const all = nbPop.groupe && r.mode === 'lie' ? [pg, ...nbSistersLie(pg)] : [pg];
+  if (d.nbrgroupe != null) { nbPop.groupe = d.nbrgroupe === '1'; return nbPopFill(nbRuleHTML(pg)); }
   if (d.nbrmode != null) { r.mode = d.nbrmode || null; r.scope = null; r.reste = false; nbPop.edit = null; }
-  else if (d.nbrscope) r.scope = d.nbrscope;
+  else if (d.nbrscope) { all.forEach(p => { if (p.rule && !p.rule.reste) { p.rule.scope = d.nbrscope; touch(p); } }); if (all.length > 1) { all.forEach(p => { if (p !== pg && p.rule) p.rule.attente = false; }); } }
   else if (d.nbrreste) r.reste = d.nbrreste === '1';
   else if (d.nbrrefl) r.page = d.nbrrefl;
-  else if (d.nbrapply) { r.attente = false; r.depuis = d.nbrapply === 'prochaines' ? new Date().toISOString() : null; return nbRuleChanged(pg, true); }
+  else if (d.nbrapply) { const dep = d.nbrapply === 'prochaines' ? new Date().toISOString() : null; all.forEach(p => { if (p.rule) { p.rule.attente = false; p.rule.depuis = dep; touch(p); } }); return nbRuleChanged(pg, true); }
   else return;
   nbRuleChanged(pg);
 });

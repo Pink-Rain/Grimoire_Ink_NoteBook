@@ -378,9 +378,10 @@ function nbModBody(m, L) {
 function nbModHTML(m, L) {
   const ctl = nbArrange ? `<span class="nbgrab" data-nbmgrab="${m.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
       <span class="nbspans">${NB_SPANS.map(([s, l]) => `<button class="famb" data-nbspan="${m.id}:${s}" aria-current="${(m.span || 3) === s}" aria-label="Largeur : ${l}" title="${l === 'toute' ? 'Toute la largeur' : l}">${nbSpanSVG(s)}</button>`).join('')}</span>
-      ${m.kind === 'sommaire' || m.kind === 'resume' ? '' : `<button class="nbhb nbmset" data-nbmset="${m.id}" aria-label="Réglages du module" title="Réglages du module">${reglagesIcon()}</button>`}
+      <button class="nbhb nbmset" data-nbmset="${m.id}" aria-label="Réglages du module" title="Réglages du module">${reglagesIcon()}</button>
       <button class="tlink" data-nbmdel="${m.id}" aria-label="Retirer ce module" title="Retirer">✕</button>` : '';
-  return `<section class="nbmod${m.style ? ' nbstyled' : ''}${m.taille ? ' nbt-' + m.taille : ''}" data-nbmod="${m.id}" data-nbstyle="${m.style || ''}" style="--span:${m.span || 3}">
+  const lk = typeof nbHasLook === 'function' && nbHasLook(m);
+  return `<section class="nbmod${lk ? ' nbstyled' : ''}${m.taille ? ' nbt-' + m.taille : ''}" data-nbmod="${m.id}" data-nbstyle="${lk ? '1' : ''}" style="--span:${m.span || 3}">
       <header class="nbmhead ink" data-ink="line" data-k="${m.id}"><span class="nbmt">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : m.kind === 'une' ? `<button class="tlink nbpickb" data-nbuneopen="${m.id}">choisir</button>` : ''}${ctl}</header>
       <div class="nbmbody">${nbModBody(m, L)}</div></section>`;
 }
@@ -467,14 +468,18 @@ function nbAddNodeHTML(parent, kind) {
 }
 /* des pages liées d'un coup : une page par valeur de l'étiquette choisie, chacune avec sa règle (formes.js) */
 function nbSerieHTML(parent) {
-  const ts = nbSerieTypes(parent || null);
-  return `<span class="k2">Une page par valeur de</span><div class="famrow">${ts.map(t => `<button class="famb" data-nbserie="${t.id}">${esc(t.name)}</button>`).join('') || '<span class="hint">Il faut une étiquette Choix, Case, Note, Échelle ou Date ici (Atelier › Étiquettes).</span>'}</div>
+  const ts = nbSerieTypes(parent || null), sc = (nbPop && nbPop.addNode && nbPop.addNode.scope) || 'soeurs', c = parent && nodeById(parent);
+  const ups = c ? [...pathOf(c.id), c].reverse() : [];
+  return `<span class="k2">Elles prennent toutes les notes de</span><div class="famrow">${[['soeurs', 'Leurs pages sœurs'], ...ups.map(x => [x.id, 'Tout « ' + (x.title || 'Chapitre sans nom') + ' »']), ['livre', 'Tout le livre']].map(([k, l]) => `<button class="famb" data-nbseriescope="${k}" aria-current="${sc === k}">${esc(l)}</button>`).join('')}</div>
+    <span class="k2">Une page par valeur de</span><div class="famrow">${ts.map(t => `<button class="famb" data-nbserie="${t.id}">${esc(t.name)}</button>`).join('') || '<span class="hint">Il faut une étiquette Choix, Case, Note, Échelle ou Date ici (Atelier › Étiquettes).</span>'}</div>
     <p class="hint">Chaque page reçoit les notes de sa valeur : elles changent de page d’elles-mêmes.</p>`;
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.addNode || !nbPop.el.contains(e.target)) return;
+  const sc = e.target.closest('[data-nbseriescope]');
+  if (sc) { e.stopPropagation(); nbPop.addNode.scope = sc.dataset.nbseriescope; nbPopFill(nbAddNodeHTML(nbPop.addNode.parent, 'serie')); return; }
   const b = e.target.closest('[data-nbserie]'); if (!b) return;
-  e.stopPropagation(); nbCreateSerie(nbPop.addNode.parent || null, b.dataset.nbserie);
+  e.stopPropagation(); nbCreateSerie(nbPop.addNode.parent || null, b.dataset.nbserie, nbPop.addNode.scope || 'soeurs');
 }, true);
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.addNode || !nbPop.el.contains(e.target)) return;
@@ -540,16 +545,21 @@ function nbAddModHTML(s) {
   return h;
 }
 function nbAddMod(m) {
-  const span = { sommaire: 2, resume: 2, pages: 2 }[m.kind] || 3, id = uid('md');
-  nbGarde(nbLieu().key).push({ id, span, ...m }); persist(); nbPopClose(); nbRerender();
-  /* « Des notes… » : on écrit tout de suite sa phrase */
-  if (m.kind === 'notes') setTimeout(() => { const a = $(`[data-nbmset="${id}"]`, view), mm = nbGarde(nbLieu().key).find(x => x.id === id); if (a && mm) { a.scrollIntoView({ block: 'nearest' }); nbModSetOpen(a, mm); } }, 60);
+  const span = { sommaire: 2, resume: 2, pages: 2, filtre: 2, bouge: 2, pioche: 2, auj: 4, saison: 6 }[m.kind] || 3, id = uid('md');
+  if (m.kind === 'saison') nbGarde(nbLieu().key).unshift({ id, span, ...m }); else nbGarde(nbLieu().key).push({ id, span, ...m });
+  persist(); nbPopClose(); nbRerender();
+  /* les modules à phrase : on l'écrit tout de suite */
+  if (['notes', 'filtre', 'pioche'].includes(m.kind)) setTimeout(() => { const a = $(`[data-nbmset="${id}"]`, view), mm = nbGarde(nbLieu().key).find(x => x.id === id); if (a && mm) { a.scrollIntoView({ block: 'nearest' }); nbModSetOpen(a, mm); } }, 60);
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.add || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
   const s = nbPop.add.step, d = b.dataset;
-  if (d.nbak) { s.kind = d.nbak; if (['sommaire', 'resume', 'recent', 'fav', 'pick', 'pages', 'une'].includes(s.kind)) return nbAddMod({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined }); if (s.kind === 'notes') return nbAddMod({ kind: 'notes', regard: {} }); }
+  if (d.nbak) {
+    s.kind = d.nbak;
+    if (['notes', 'filtre', 'pioche'].includes(s.kind)) return nbAddMod({ kind: s.kind, regard: {} });
+    if (!['repart', 'type', 'media', 'tag'].includes(s.kind)) return nbAddMod({ kind: s.kind, ids: s.kind === 'pick' ? [] : undefined });
+  }
   else if (d.nbarep) return nbAddMod({ kind: 'repart', tag: d.nbarep });
   else if (d.nbatype) return nbAddMod({ kind: 'type', type: d.nbatype });
   else if (d.nbamedia) return nbAddMod({ kind: 'media', all: d.nbamedia === '1' });

@@ -358,10 +358,10 @@ function nbSerieTypes(parentId) {
   const up = parentId ? [...pathOf(parentId).map(c => c.id), parentId] : [];
   return db.tagTypes.filter(t => !t.deleted && t.bookId === book && (t.nodeId == null || up.includes(t.nodeId)) && [...NB_GROUPABLE, 'date', 'auto'].includes(t.kind));
 }
-function nbCreateSerie(parentId, tagId) {
+function nbCreateSerie(parentId, tagId, scope) {
   const t = typeById(tagId), book = nodeById(parentId) ? nodeById(parentId).bookId : (state.view === 'tags' ? state.tagBook || state.book : state.book);
   const gs = nbGroupsOf(t); if (!gs.length) return;
-  gs.forEach(g => { const p = newNode('page', book, parentId || null); p.title = g.label; p.rule = { mode: 'lie', scope: 'soeurs', serie: true, ...(g.give || g.cond) }; touch(p); });
+  gs.forEach(g => { const p = newNode('page', book, parentId || null); p.title = g.label; p.rule = { mode: 'lie', scope: scope || 'soeurs', serie: true, ...(g.give || g.cond) }; touch(p); });
   persist(); nbPopClose(); nbRerender();
   toast(`${gs.length} pages liées créées : ${gs.map(g => g.label).join(', ')}.`);
 }

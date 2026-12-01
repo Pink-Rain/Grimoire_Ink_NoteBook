@@ -412,7 +412,8 @@ openForm = function (id, type) {
   const p = m && m.preset && (db.presets || []).find(x => x.id === m.preset && !x.deleted);
   const r = nbOF2.call(this, id, m && (m.type || p) && (!type || type === 'text') ? (m.type || (p && p.kind) || type) : type);
   if (p && form.note) { applyPreset(p.id); refreshForm(); }
-  if ((state.view === 'book' || state.view === 'chap') && form.note && bookById(state.book)) form.dest = { kind: 'marge', bookId: state.book };
+  const bk = state.view === 'draft' ? state.nbDraftBook : state.view === 'tags' ? (state.tagBook || state.book) : state.view === 'library' ? null : state.book;
+  if (form.note && form.isNew && form.dest && form.dest.kind === 'volantes' && bk && bookById(bk)) form.dest = { kind: 'marge', bookId: bk };
   return r;
 };
 
@@ -507,6 +508,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-go-d
 const nbRDraft = renderDraft;
 renderDraft = function () {
   if (nbGriffon()) persist();
+  if (nbRehome()) persist();   /* les pages liées « tout le livre » prennent aussi les Pages volantes */
   nbRDraft();
   const b = state.nbDraftBook && bookById(state.nbDraftBook), head = $('.pagehead', view); if (!b || !head) return;
   $('.crumb', head).innerHTML = `<button data-go-book="${b.id}">${esc(b.title || 'Sans titre')}</button>`;
