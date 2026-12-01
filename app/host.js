@@ -65,7 +65,16 @@
       mediaList: function () { return tx('readonly', function (s) { return s.getAllKeys(); }); },
     };
   }
-  var B = window.grimoireDesktop ? desktopBackend(window.grimoireDesktop) : window.NBAndroid ? bridgeBackend(window.NBAndroid) : browserBackend();
+  /* Android : le pont est glissé dans la page au démarrage ; s'il arrive un peu après, on l'attend (3 s au plus) */
+  var onAndroid = location.href.indexOf('file:///android_asset/') === 0;
+  function pick() { return window.grimoireDesktop ? desktopBackend(window.grimoireDesktop) : window.NBAndroid ? bridgeBackend(window.NBAndroid) : browserBackend(); }
+  var B = null;
+  var backendP = new Promise(function (res) {
+    if (!onAndroid || window.NBAndroid) return res(B = pick());
+    var t0 = Date.now(), iv = setInterval(function () {
+      if (window.NBAndroid || Date.now() - t0 > 3000) { clearInterval(iv); res(B = pick()); }
+    }, 25);
+  });
 
   /* ---------- les médias ---------- */
   var mediaKeyOf = new Map();   /* donnée « data: » → clé */
@@ -174,7 +183,7 @@
     return saving;
   }
 
-  var readyP = Promise.resolve(B.load()).then(function (text) {
+  var readyP = backendP.then(function () { return B.load(); }).then(function (text) {
     if (!text) return null;
     var doc = JSON.parse(text);
     return inline(doc).then(function (d) { if (d.db) learnStamps(d.db); return JSON.stringify(d); });
@@ -184,7 +193,7 @@
   });
 
   window.NBHost = {
-    platform: B.platform,
+    platform: '',
     ready: function () { return readyP; },
     /* lu par l'app au démarrage, comme localStorage.getItem */
     getItem: function () { return cache; },
@@ -205,14 +214,21 @@
     stampsNow: function (db) { stamp(db, Date.now()); },
     learnStamps: learnStamps,
     REF: REF,
-    update: (window.grimoireDesktop && window.grimoireDesktop.update) || (window.NBAndroid && window.NBAndroid.update) || null,
-    google: (window.grimoireDesktop && window.grimoireDesktop.google) || (window.NBAndroid && window.NBAndroid.google) || null,
-    version: (window.grimoireDesktop && window.grimoireDesktop.appVersion) || (window.NBAndroid && window.NBAndroid.appVersion) || '',
+    update: null,
+    google: null,
+    version: '',
   };
-
-  /* PC : avant de fermer, on finit d'écrire */
-  if (window.grimoireDesktop && window.grimoireDesktop.onBeforeClose) window.grimoireDesktop.onBeforeClose(function () { return writeNow(); });
-  /* Android : l'app passe en arrière-plan */
-  if (window.NBAndroid && window.NBAndroid.onPause) window.NBAndroid.onPause(function () { return writeNow(); });
+  /* ce que la plateforme offre (connu une fois le pont en place) */
+  backendP.then(function () {
+    var d = window.grimoireDesktop, a = window.NBAndroid, H = window.NBHost;
+    H.platform = B.platform;
+    H.update = (d && d.update) || (a && a.update) || null;
+    H.google = (d && d.google) || (a && a.google) || null;
+    H.version = (d && d.appVersion) || (a && a.appVersion) || '';
+    /* PC : avant de fermer, on finit d'écrire */
+    if (d && d.onBeforeClose) d.onBeforeClose(function () { return writeNow(); });
+    /* Android : l'app passe en arrière-plan */
+    if (a && a.onPause) a.onPause(function () { return writeNow(); });
+  });
   window.addEventListener('pagehide', function () { writeNow(); });
 })();
