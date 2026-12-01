@@ -122,6 +122,40 @@ const PATCHES = [
   ['une nouvelle note se pose au début de sa page si la page le demande (Réglages de la page, formes.js)',
     'applyDest(n, form.dest); n.createdAt = n.updatedAt = new Date().toISOString();\n  db.notes.push(n); persist();',
     'applyDest(n, form.dest); n.createdAt = n.updatedAt = new Date().toISOString();\n  db.notes.push(n); if (typeof nbNewNote === \'function\') nbNewNote(n); persist();'],
+  /* 0.6.0 (suite) */
+  ['les Pages volantes d’un livre (pages.js) : leur page',
+    'const ds = drafts();\n  const label',
+    'const ds = nbDrafts();\n  const label'],
+  ['les Pages volantes d’un livre (pages.js) : ranger, un à la fois',
+    "const ds = drafts();\n  if (!ds.length) { state.view = 'draft'",
+    "const ds = nbDrafts();\n  if (!ds.length) { state.view = 'draft'"],
+  ['le menu ne montre pas ce qui est au repos (lignes d’un chapitre)',
+    'const kids = children(bookId, parentId), subs',
+    'const kids = nbMenuKids(children(bookId, parentId)), subs'],
+  ['le menu ne montre pas ce qui est au repos (chapitres)',
+    'const top = children(b.id, null), items = [];',
+    'const top = nbMenuKids(children(b.id, null)), items = [];'],
+  ['un chapitre terminé est replié dans le menu',
+    'lines: mLines(b.id, c.id, 0), lines0: mLines(b.id, c.id, 0, true) });',
+    "lines: c.etat === 'terminee' ? '' : mLines(b.id, c.id, 0), lines0: c.etat === 'terminee' ? '' : mLines(b.id, c.id, 0, true) });"],
+  ['Rangement dit tous les endroits où la note est',
+    '<span class="lbl">${esc(d.text)}</span></button></div>',
+    '<span class="lbl">${esc(d.text)}</span></button>${typeof nbAussiHTML === \'function\' ? nbAussiHTML(n) : \'\'}</div>'],
+  ['un type de note de plus : Observation (types.js)',
+    "['calc', 'Calcul'], ['calendar', 'Calendrier']];",
+    "['calc', 'Calcul'], ['calendar', 'Calendrier'], ['observe', 'Observation']];"],
+  ['Observation, dans Suivre',
+    "['suivre', 'Suivre', ['counter', 'habits', 'chart', 'calc']],",
+    "['suivre', 'Suivre', ['counter', 'habits', 'chart', 'calc', 'observe']],"],
+  ['Observation : une note vide',
+    "habits: { t: k, habits: ['', ''], start: mondayOf(new Date()), marks: {} },",
+    "habits: { t: k, habits: ['', ''], start: mondayOf(new Date()), marks: {} }, observe: { t: k, a: null, av: null, b: null },"],
+  ['Observation : pas de texte à reprendre, un titre possible',
+    "const NOTEXT = new Set(['calendar', ",
+    "const NOTEXT = new Set(['observe', 'calendar', "],
+  ['Observation : titre et légende',
+    "const MEDIA = new Set(['calendar', ",
+    "const MEDIA = new Set(['observe', 'calendar', "],
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
@@ -148,6 +182,7 @@ body { padding: 0 !important; margin: 0; }
 
 /* dans tagParts (les visuels d'étiquettes), chaque valeur montre son dessin s'il y en a un (la case) */
 const FN_PATCHES = [
+  ['les notes sans livre s’appellent « Notes griffonnées »', (c) => c.split("'Feuilles volantes'").join("'Notes griffonnées'").split('<span>Feuilles volantes</span>').join('<span>Notes griffonnées</span>').split("'dans les feuilles volantes'").join("'dans les notes griffonnées'")],
   ['l’espacement des notes suit le réglage (Réglages › Espacement des notes), partout où les notes se rangent', (c) =>
     c.split('gap = phone ? 12 : 20, min = phone ? 150 : 250;').join('gap = Math.round((phone ? 12 : 20) * nbGapK()), min = phone ? 150 : 250;')],
   ['les visuels d’étiquettes montrent la case dessinée', (c) => {
@@ -181,7 +216,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

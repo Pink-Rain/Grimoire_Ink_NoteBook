@@ -68,7 +68,7 @@ function nbTagEditHTML(n) {
   }).join('');
   return `<span class="k">Étiquettes</span>${rows || '<p class="hint">Pas d’étiquette sur cette note.</p>'}`;
 }
-function nbTagSave(n) { touch(n); persist(); const y = view.scrollTop; render(); view.scrollTop = y; if (nbPop) { const a = $(`#view article.note[data-id="${n.id}"]`); if (a) nbPop.anchor = a; nbPopFill(nbTagEditHTML(n)); } }
+function nbTagSave(n) { touch(n); persist(); const y = view.scrollTop; render(); view.scrollTop = y; if (nbPop) { const a = $(`#view article.note[data-id="${n.id}"]`) || (nbPop.cell && $(`#view [data-nbcell="${nbPop.cell}"]`)); if (a) nbPop.anchor = a; nbPopFill(nbTagEditHTML(n)); } }
 document.addEventListener('click', e => {
   if (e.target.closest('.tref') || e.target.closest('#sheet')) return;
   const zone = e.target.closest(NB_TAGZONE), art = zone && zone.closest('#view article.note');
@@ -154,10 +154,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-nbre
    règle (pages) ; ✕ corbeille. Les gestes n'apparaissent qu'au survol (pâles au téléphone). */
 function nbToc(b, edit = true, root = null) {
   const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
-  const acts = x => !edit ? '' : `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
+  const acts = x => !edit ? '' : `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbetat="${x.id}" title="En cours, terminé, au repos">état</button><button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
   const row = (x, d, num) => {
     const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = edit && isPg && nbRuleText(x);
-    const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}${edit ? '' : ' ro'}" data-nd="${x.id}" style="--d:${d}">
+    const line = `<div class="nbrow nbtoc ${isPg ? 'pg' : 'ch'}${edit ? '' : ' ro'}${x.etat ? ' nbetat-' + x.etat : ''}" data-nd="${x.id}" style="--d:${d}">
         ${edit ? `<span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>` : ''}
         <span class="t" ${edit ? `data-nbname="${x.id}"` : ''} ${isPg ? `data-nbopen="${x.id}"` : `data-nbchapgo="${x.id}"`}>${num ? `<span class="num">${num}.</span>` : ''}${name}</span>${rule ? `<span class="k2 nbrule">${esc(rule)}</span>` : ''}
         <span class="lead"></span><span class="n">${(isPg ? notesOf(x.id).length : nn(x.id)) || ''}</span>${acts(x)}</div>`;
@@ -363,7 +363,7 @@ function nbModTitle(m) {
   if (m.kind === 'type') return GNAME[m.type] || 'Type';
   if (m.kind === 'media') return m.all ? 'Tous les médias' : 'Les derniers médias';
   if (m.kind === 'tag') { const t = typeById(m.tag); if (!t) return 'Étiquette'; const v = m.val && t.values ? (t.values.find(x => x.id === m.val) || {}).label : ''; return t.name + (v ? ' · ' + v : ''); }
-  if (m.kind === 'notes') return m.regard && nbCondReady(m.regard) ? nbCondShort(m.regard) : 'Des notes';
+  if (m.kind === 'notes') return nbShortR(m.regard);
   if (m.kind === 'repart') { const t = typeById(m.tag); return t ? 'Répartition · ' + t.name : 'Répartition'; }
   return NB_MODS[m.kind];
 }
@@ -377,11 +377,11 @@ function nbModBody(m, L) {
 }
 function nbModHTML(m, L) {
   const ctl = nbArrange ? `<span class="nbgrab" data-nbmgrab="${m.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>
-      <span class="nbspans">${NB_SPANS.map(([s, l]) => `<button class="famb" data-nbspan="${m.id}:${s}" aria-current="${(m.span || 3) === s}">${l}</button>`).join('')}</span>
+      <span class="nbspans">${NB_SPANS.map(([s, l]) => `<button class="famb" data-nbspan="${m.id}:${s}" aria-current="${(m.span || 3) === s}" aria-label="Largeur : ${l}" title="${l === 'toute' ? 'Toute la largeur' : l}">${nbSpanSVG(s)}</button>`).join('')}</span>
       ${m.kind === 'sommaire' || m.kind === 'resume' ? '' : `<button class="nbhb nbmset" data-nbmset="${m.id}" aria-label="Réglages du module" title="Réglages du module">${reglagesIcon()}</button>`}
       <button class="tlink" data-nbmdel="${m.id}" aria-label="Retirer ce module" title="Retirer">✕</button>` : '';
-  return `<section class="nbmod" data-nbmod="${m.id}" style="--span:${m.span || 3}">
-      <header class="nbmhead"><span class="k2">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : m.kind === 'une' ? `<button class="tlink nbpickb" data-nbuneopen="${m.id}">choisir</button>` : ''}${ctl}</header>
+  return `<section class="nbmod${m.style ? ' nbstyled' : ''}${m.taille ? ' nbt-' + m.taille : ''}" data-nbmod="${m.id}" data-nbstyle="${m.style || ''}" style="--span:${m.span || 3}">
+      <header class="nbmhead ink" data-ink="line" data-k="${m.id}"><span class="nbmt">${esc(nbModTitle(m))}</span>${m.kind === 'pick' ? `<button class="tlink nbpickb" data-nbpickopen="${m.id}">choisir</button>` : m.kind === 'une' ? `<button class="tlink nbpickb" data-nbuneopen="${m.id}">choisir</button>` : ''}${ctl}</header>
       <div class="nbmbody">${nbModBody(m, L)}</div></section>`;
 }
 function nbArrangeSVG(on) {
@@ -404,7 +404,7 @@ function nbRenderGarde(L) {
   view.innerHTML = `<header class="pagehead nbgardehead"><div class="crumb">${node ? nbCrumb(b, pathOf(node.id)) : '<button data-go-lib>Bibliothèque</button>'}</div>
       ${title}<div class="meta">${meta}</div>${f ? `<button class="nbfiltre" data-nbrfx title="Enlever le filtre">${esc(f.label)} ✕</button>` : ''}
       <span class="nbheadbtns"><button class="nbhb" data-nbatelier aria-label="${esc(atl)}" title="${esc(atl)}">${nbAtelierSVG()}</button><button class="nbhb nbarr" data-nbarrange aria-pressed="${nbArrange}" aria-label="${nbArrange ? 'Terminer' : 'Arranger la page'}" title="${nbArrange ? 'Terminer' : 'Arranger la page'}">${nbArrangeSVG(nbArrange)}</button></span></header>
-    <div class="bk nbgarde${nbArrange ? ' arr' : ''}">${mods.map(m => nbModHTML(m, L)).join('')}
+    ${nbArrange ? nbSuggestHTML(L) : ''}<div class="bk nbgarde${nbArrange ? ' arr' : ''}">${nbModsVisibles(mods).map(m => nbModHTML(m, L)).join('')}
       ${nbArrange ? `<button class="nbmod nbmadd" data-nbaddmod style="--span:2"><span>+ module</span></button>` : ''}</div>
     ${nbArrange ? nbDispoHTML(L) : ''}`;
   view.scrollTop = 0;

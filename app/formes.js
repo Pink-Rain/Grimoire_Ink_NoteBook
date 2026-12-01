@@ -62,7 +62,12 @@ document.addEventListener('pointerdown', e => {
 }, true);
 /* une nouvelle note : au début de sa page si la page le demande (appelé par pose(), voir port-maquette.mjs) */
 function nbNewNote(n) {
-  const pg = n.pageId && nodeById(n.pageId); if (!pg || !pg.vue || pg.vue.nouv !== 'debut') return;
+  if (!n.pageId && !n.bookId && typeof nbGriffon === 'function') { const g = nbGriffon(); if (g) n.bookId = g.id; }
+  let pg = n.pageId && nodeById(n.pageId); if (!pg) return;
+  if (pg.rule && pg.rule.mode === 'reflet') { const t = nodeById(pg.rule.page); if (t && !t.deleted) { n.pageId = t.id; n.bookId = t.bookId; pg = t; } }
+  n._nbp = n.pageId;
+  nbArrive(n, pg);
+  if (!pg.vue || pg.vue.nouv !== 'debut') return;
   const os = notesOf(pg.id).filter(x => x !== n).map(x => x.order); n.order = (os.length ? Math.min(...os) : 0) - 1;
 }
 
@@ -178,7 +183,7 @@ function nbModAll(m, L) {
     case 'media': return all.filter(n => ['image', 'gallery', 'vocal', 'file', 'embed', 'sketch'].includes(kindOf(n)));
     case 'tag': return all.filter(n => nbMatches(n, { tag: m.tag, val: m.val || null }));
     case 'pick': return (m.ids || []).map(id => all.find(n => n.id === id)).filter(Boolean);
-    case 'notes': return m.regard && nbCondReady(m.regard) ? all.filter(n => nbMatches(n, m.regard, ctx)) : all;
+    case 'notes': return nbReadyR(m.regard) ? all.filter(n => nbMatchR(n, m.regard, ctx)) : all;
     default: return all;
   }
 }
@@ -252,8 +257,8 @@ function nbModSetHTML(m, L) {
   let h = `<span class="k">${esc(nbModTitle(m))}</span>`;
   if (m.kind === 'notes') {
     m.regard = m.regard || {};
-    h += `<p class="nbphrase">${esc(nbPhrase(nbModLead(m, L), m.regard))}</p><span class="k2">Où chercher</span>${nbFam([['scope:ici', L.node ? 'Ce chapitre' : 'Ce livre'], ...(L.node ? [['scope:livre', 'Tout le livre']] : []), ['scope:tous', 'Tous les livres']], 'data-nbms', v => v === 'scope:' + (m.scope || 'ici'))}`;
-    h += nbCondHTML(m.regard, { b: L.b, types: m.scope === 'tous' ? db.tagTypes.filter(t => !t.deleted) : nbLieuTypes(L), here: true });
+    h += `<span class="k2">Où chercher</span>${nbFam([['scope:ici', L.node ? 'Ce chapitre' : 'Ce livre'], ...(L.node ? [['scope:livre', 'Tout le livre']] : []), ['scope:tous', 'Tous les livres']], 'data-nbms', v => v === 'scope:' + (m.scope || 'ici'))}`;
+    h += nbRegardHTML(m.regard, { b: L.b, types: m.scope === 'tous' ? db.tagTypes.filter(t => !t.deleted) : nbLieuTypes(L), here: true }, nbModLead(m, L));
   }
   if (m.kind === 'repart') h += `<span class="k2">L’étiquette</span>${groupT.length ? nbFam(groupT.map(([id, nm]) => ['tag:' + id, nm]), 'data-nbms', v => v === 'tag:' + m.tag) : nbHint('Il faut une étiquette Choix, Case, Note ou Échelle.')}`;
   if (m.kind === 'pages') h += `<span class="k2">Combien</span>${nbFam([3, 6, 10, 20].map(x => ['limite:' + x, String(x)]), 'data-nbms', v => v === 'limite:' + (m.limite || 6))}`;
@@ -274,13 +279,14 @@ function nbModSetHTML(m, L) {
   return h;
 }
 function nbModSetOpen(anchor, m) {
-  const L = nbLieu(); nbPopOpen(anchor, nbModSetHTML(m, L)); nbPop.modset = m.id;
-  if (m.kind === 'notes') { m.regard = m.regard || {}; nbPop.cond = m.regard; nbPop.condDone = () => nbModSetChanged(m); }
+  const L = nbLieu(); nbPopOpen(anchor, ''); nbPop.modset = m.id; nbPop.edit = null;
+  if (m.kind === 'notes') { m.regard = m.regard || {}; nbRegardBind(m.regard, () => nbModSetChanged(m)); }
+  nbPopFill(nbModSetHTML(m, L));
 }
 function nbModSetChanged(m) {
   persist(); nbRerender();
   const a = $(`[data-nbmset="${m.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
-  if (nbPop) { if (m.kind === 'notes') nbPop.cond = m.regard; nbPopFill(nbModSetHTML(m, nbLieu())); }
+  if (nbPop) { if (m.kind === 'notes') nbRegardBind(m.regard, () => nbModSetChanged(m)); nbPopFill(nbModSetHTML(m, nbLieu())); }
 }
 document.addEventListener('click', e => {
   let b;
@@ -377,84 +383,7 @@ function nbSerieCheck() {
   }
 }
 
-/* ============ les Réglages d'une page ============ */
-function nbPageSetHTML(pg) {
-  const v = pg.vue || {}, ordre = v.ordre || 'main', at = nbTypesAt(pg);
-  let h = `<span class="k">Réglages de « ${esc(pg.title || 'Page sans nom')} »</span><span class="k2">Ordre des notes</span>${nbFam(NB_ORDRES.map(([k, l]) => ['ordre:' + k, l]), 'data-nbpv', x => x === 'ordre:' + ordre)}`;
-  if (ordre === 'date') h += nbFam([['ordreTag:cree', 'Créée le'], ['ordreTag:modif', 'Modifiée le'], ...at.filter(t => t.kind === 'date' || t.kind === 'auto').map(t => ['ordreTag:' + t.id, t.name])], 'data-nbpv', x => x === 'ordreTag:' + (v.ordreTag || 'cree'));
-  if (ordre === 'valeur') { const vt = at.filter(t => [...NB_GROUPABLE, 'nombre', 'texte', 'date'].includes(t.kind)); h += vt.length ? nbFam(vt.map(t => ['ordreTag:' + t.id, t.name]), 'data-nbpv', x => x === 'ordreTag:' + v.ordreTag) : nbHint('Aucune étiquette ici.'); }
-  if (ordre === 'main') h += `<span class="k2">Les nouvelles notes</span>${nbFam([['nouv:fin', 'À la fin'], ['nouv:debut', 'Au début']], 'data-nbpv', x => x === 'nouv:' + (v.nouv || 'fin'))}`;
-  h += `<span class="k2">Lire</span><div class="famrow"><button class="famb" data-nbone="${pg.id}">Une note à la fois →</button></div>`;
-  return h;
-}
-document.addEventListener('click', e => {
-  let b;
-  if ((b = e.target.closest('[data-nbpgset]'))) { e.stopPropagation(); const pg = nodeById(b.dataset.nbpgset); if (pg) { nbPopOpen(b, nbPageSetHTML(pg)); nbPop.pgset = pg; } return; }
-  if ((b = e.target.closest('[data-nbone]'))) { e.stopPropagation(); nbPopClose(); state.nbOne = { page: b.dataset.nbone, i: 0 }; nbRerender(); view.scrollTop = 0; return; }
-  if (!nbPop || !nbPop.pgset || !(b = e.target.closest('[data-nbpv]')) || !nbPop.el.contains(b)) return;
-  e.stopPropagation();
-  const pg = nbPop.pgset, v = pg.vue = pg.vue || {}, s = b.dataset.nbpv, i = s.indexOf(':'), k = s.slice(0, i), x = s.slice(i + 1);
-  v[k] = x; if (k === 'ordre') v.ordreTag = null;
-  touch(pg); persist(); nbRerender();
-  const a = $(`[data-nbpgset="${pg.id}"]`, view); if (a) nbPop.anchor = a; nbPopFill(nbPageSetHTML(pg));
-}, true);
-
-/* ============ une note à la fois ============ */
-function nbRenderOne(pg) {
-  const ns = nbPageNotes(pg); if (!ns.length) { state.nbOne = null; return renderPage(); }
-  const st = state.nbOne; st.i = (st.i + ns.length) % ns.length; const n = ns[st.i];
-  view.innerHTML = `<div class="tri nbone"><header class="pagehead" style="margin-bottom:6px"><div class="crumb">${esc(pg.title || 'Page sans nom')} · ${st.i + 1} sur ${ns.length}</div></header>
-    <div class="one">${noteHTML(n, { big: false })}</div>
-    <div class="nbonenav"><button class="dlink" data-nbonego="-1">‹ précédente</button><button class="dlink" data-nbonex>la page</button><button class="dlink" data-nbonego="1">suivante ›</button></div></div>`;
-  const el = $('.one .note', view); if (el) { el.style.width = '100%'; el.classList.remove('reveal'); ro.observe(el); drawFrame(el); }
-  watchNotes(view);
-}
-document.addEventListener('click', e => {
-  let b;
-  if ((b = e.target.closest('[data-nbonego]'))) { e.stopPropagation(); if (state.nbOne) { state.nbOne.i += +b.dataset.nbonego; render(); } }
-  else if ((b = e.target.closest('[data-nbonex]'))) { e.stopPropagation(); state.nbOne = null; render(); }
-}, true);
-document.addEventListener('keydown', e => {
-  if (!state.nbOne || state.view !== 'page' || sheetKind || nbPop || /input|textarea/i.test(e.target.tagName) || e.target.isContentEditable) return;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); state.nbOne.i += e.key === 'ArrowRight' ? 1 : -1; render(); }
-  else if (e.key === 'Escape') { state.nbOne = null; render(); }
-});
-
-/* ============ la page : ses réglages, les notes qui attendent leur date, les notes revenues ============ */
-const nbRP2 = renderPage;
-renderPage = function () {
-  const pg = nodeById(state.page);
-  if (pg) nbLocalSet('nb-vues', pg.id);
-  if (pg && state.nbOne && state.nbOne.page === pg.id) return nbRenderOne(pg);
-  state.nbOne = null;
-  nbRP2();
-  if (!pg) return;
-  const head = $('.pagehead', view), btns = head && $('.nbheadbtns', head); if (!btns) return;
-  const v = pg.vue || {}, on = (v.ordre && v.ordre !== 'main') || v.nouv === 'debut';
-  btns.insertAdjacentHTML('afterbegin', `<button class="nbhb${on ? ' on' : ''}" data-nbpgset="${pg.id}" aria-label="Réglages de la page" title="Réglages de la page">${reglagesIcon()}</button>`);
-  const wait = notesOf(pg.id).filter(nbWaiting);
-  if (wait.length) $('.meta', head).insertAdjacentHTML('afterend', `<button class="meta nbwait" data-nbwait="${pg.id}">${wait.length > 1 ? wait.length + ' notes attendent leur date' : 'Une note attend sa date'}</button>`);
-  $$('#view .mosaic .note').forEach(el => { const n = db.notes.find(x => x.id === el.dataset.id); if (n && nbBack(n)) el.insertAdjacentHTML('beforeend', '<span class="nbrevenue">revenue</span>'); });
-  nbSerieCheck();
-};
-function nbWaitHTML(pg) {
-  const ws = notesOf(pg.id).filter(nbWaiting).sort((a, b) => a.until < b.until ? -1 : 1);
-  return `<span class="k">Elles attendent leur date</span><div class="nbpicks">${ws.map(n => `<div class="nbwrow"><span>${esc(nbTitle(n))}<small>le ${esc(fmtDay(n.until))}</small></span><button class="tlink" data-nbwnow="${n.id}">maintenant</button></div>`).join('') || nbHint('Plus rien n’attend.')}</div>`;
-}
-document.addEventListener('click', e => {
-  let b;
-  if ((b = e.target.closest('[data-nbwait]'))) { e.stopPropagation(); const pg = nodeById(b.dataset.nbwait); nbPopOpen(b, nbWaitHTML(pg)); nbPop.wait = pg; }
-  else if (nbPop && nbPop.wait && (b = e.target.closest('[data-nbwnow]'))) { e.stopPropagation(); const n = db.notes.find(x => x.id === b.dataset.nbwnow); if (n) { n.until = null; n.nbBack = false; touch(n); persist(); } const pg = nbPop.wait; nbRerender(); const a = $(`[data-nbwait="${pg.id}"]`, view); if (a) { nbPop.anchor = a; nbPopFill(nbWaitHTML(pg)); } else nbPopClose(); }
-}, true);
-
-/* ============ « Pas avant le… » : dans les Réglages de la note ============ */
-const nbFavRow0 = nbFavRow;
-nbFavRow = function (n) {
-  return nbFavRow0(n) + `<div class="rgsec"><span class="k2">Pas avant le</span><div class="famrow nbuntil"><input type="date" data-nbuntil value="${esc(n.until || '')}">${n.until ? '<button class="famb" data-nbuntilx>Aucune date</button>' : ''}</div>
-    <p class="hint" style="margin:2px 0 0">Jusqu’à ce jour, la note reste cachée ; puis elle revient en haut de sa page.</p></div>`;
-};
-document.addEventListener('change', e => { if (!e.target.matches('[data-nbuntil]') || !form.note) return; form.note.until = e.target.value || null; form.note.nbBack = false; touchF(); refreshForm(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-nbuntilx]'); if (!b || !form.note) return; e.stopPropagation(); form.note.until = null; form.note.nbBack = false; touchF(); refreshForm(); }, true);
+/* (les Réglages d'une page, une note à la fois, « Pas avant le… » : pages.js) */
 
 /* ============ l'allure ============ */
 document.head.insertAdjacentHTML('beforeend', `<style id="nb-formes">

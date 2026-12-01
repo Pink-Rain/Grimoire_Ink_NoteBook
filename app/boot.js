@@ -30,9 +30,11 @@
   };
   /* le Brouillon s'appelle « Page volante » ou « Pages volantes », selon ce qu'il contient */
   window.nbVolantes = function () {
-    var n = typeof drafts === 'function' ? drafts().length : 0;   /* drafts : défini par la maquette */
+    var n = typeof nbDrafts === 'function' ? nbDrafts().length : typeof drafts === 'function' ? drafts().length : 0;   /* drafts : défini par la maquette */
     return n === 1 ? 'Page volante' : 'Pages volantes';
   };
+  /* le menu d'un livre ne montre pas les pages et chapitres « au repos » (Réglages de la page, Atelier › Sommaire) */
+  window.nbMenuKids = function (kids) { return kids.filter(function (x) { return x.etat !== 'repos'; }); };
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
@@ -40,7 +42,7 @@
       document.body.appendChild(s);
     });
   }
-  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).then(function () { return load('regard.js'); }).then(function () { return load('formes.js'); }).catch(function (e) {
+  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).then(function () { return load('regard.js'); }).then(function () { return load('formes.js'); }).then(function () { return load('pages.js'); }).then(function () { return load('modules.js'); }).then(function () { return load('types.js'); }).catch(function (e) {
     console.error(e);
     document.body.insertAdjacentHTML('beforeend', '<p style="font-family:serif;padding:24px">Ink Notebook n’a pas pu démarrer : ' + String(e.message || e) + '</p>');
   });

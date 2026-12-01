@@ -48,7 +48,16 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   `pxTag`), modules `notes` (`m.regard`, `m.scope`), `repart` (filtre `state.nbFiltre`), `pages`, `une` ; tableau de bord en mosaïque
   (`nbPackGarde`) ; `db.gardeModele[livre]` ; Réglages de la page (`page.vue` : `ordre`, `ordreTag`, `nouv`) ; une note à la fois
   (`state.nbOne`) ; pages liées d'un coup (`nbCreateSerie`, `rule.serie`).
-- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js et formes.js. `fonts/` : les polices, sans internet.
+- `regard.js` (suite) : trois tiroirs `tiroirs: { toutes, une, aucune }` (`nbR`, `nbMatchR`, `nbPhraseR`, `nbRegardHTML`) ;
+  règles `mode: 'reflet'` (`page`), `reste`, `attente` / `depuis` (l'aperçu), `note.passages` ; page de repos (`page.vue.repos`) ;
+  gestes d'arrivée (`page.vue.arrivee`, `nbArrive`).
+- `pages.js` : Réglages de la page (`page.vue` : forme, groupe, ordre, montrer, plus, resume, dateSrc, nouv, modele, arrivee, main,
+  voisines, repos ; `page.etat`), formes de page, intercalaires / onglets, glisser vers les onglets des pages liées / un intercalaire /
+  le menu, Rangement « aussi dans », Pages volantes par livre (`nbDrafts`, `state.nbDraftBook`), livre `b-griffonnees`.
+- `modules.js` : Aujourd'hui, pioche (`note.pioche`), micro-saison, Ce qui a bougé, filtre, matin/soir (`m.soir`, `m.soirH`),
+  modules proposés (`db.gardeNon`), style (`m.style`), taille (`m.taille`), résumé (`m.resume`).
+- `types.js` : le type Observation (`{ t: 'observe', a, av, b }`), l'objectif par semaine du Suivi d'habitudes (`b.obj`).
+- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js et types.js. `fonts/` : les polices, sans internet.
 
 Les plateformes :
 - **PC** (`desktop/`) : Electron sert `web/` en `app://notebook/`. Données : `userData/notebook/data.json`
