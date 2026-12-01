@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.2.0",
+    "date": "2026-12-01",
+    "changes": [
+      "Première version de Note Book : la bibliothèque, les livres, chapitres, sous-chapitres et pages, les notes de tous les types validés, les étiquettes, l’Atelier, le brouillon et la corbeille.",
+      "Créer un livre : « + Nouveau livre » ouvre sa page, le titre prêt à écrire.",
+      "Les vocaux s’enregistrent et s’écoutent pour de vrai, aussi dans les galeries.",
+      "Les fichiers sont gardés en entier (jusqu’à 300 Mo) et s’ouvrent avec le logiciel habituel en touchant leur fiche.",
+      "Une intégration affiche la vraie page du site quand on touche son écran.",
+      "Synchronisation entre PC et téléphone par ton Google Drive (dossier caché de l’app), dans les Réglages.",
+      "Mises à jour automatiques, et leur état dans les Réglages."
+    ]
+  },
+  {
     "version": "0.1.0",
     "date": "2026-12-01",
     "changes": [

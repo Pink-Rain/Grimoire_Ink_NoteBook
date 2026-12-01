@@ -1,74 +1,130 @@
 /**
- * Coquille de test de Note Book.
- * Ce n'est pas encore l'application : cet écran sert seulement à vérifier que l'installation (.exe, APK)
- * et les mises à jour automatiques fonctionnent, avant que l'app soit codée. Il sera remplacé par la vraie app.
+ * Note Book sur Android : l'app (dossier web/, fabriqué depuis la maquette) dans une WebView.
+ * Ce fichier s'occupe de ce que la page ne sait pas faire seule : enregistrer dans les fichiers de l'app
+ * (src/android/storage.ts), la connexion Google (src/android/google.ts), les mises à jour
+ * (src/platform/updates.ts), le bouton Retour, et l'enregistrement quand l'app passe en arrière-plan.
+ * Le pont côté page : src/android/bridge.ts et app/host.js. Sur PC, la page est servie par Electron (desktop/).
  */
 import { StatusBar } from 'expo-status-bar';
-import { Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Linking, StyleSheet, useColorScheme } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
-import { APP_VERSION, checkForUpdates, installUpdate, updatesSupported, useUpdateState, type UpdateState } from './platform/updates';
+import { bridgeScript } from './android/bridge';
+import { openFile } from './android/files';
+import * as google from './android/google';
+import * as store from './android/storage';
+import { APP_VERSION, checkForUpdates, installUpdate, useUpdateState } from './platform/updates';
 
-const PAPIER = { paper: '#fbfbf8', ink: '#0e0e0f' };
-const NUIT = { paper: '#0e0e0f', ink: '#fbfbf8' };
-const SERIF = Platform.select({ android: 'serif', default: 'Georgia, serif' });
-const MONO = Platform.select({ android: 'monospace', default: 'Consolas, monospace' });
+const PAPER = { light: '#fbfbf8', dark: '#0e0e0f' };
+const START = 'file:///android_asset/web/index.html';
 
-/** Ce qu'on dit de la mise à jour, et l'action proposée (s'il y en a une). */
-function describe(s: UpdateState): { text: string; action?: { label: string; run: () => void } } {
-  switch (s.status) {
-    case 'checking':
-      return { text: 'Recherche d’une mise à jour…' };
-    case 'latest':
-      return { text: 'À jour', action: { label: 'Vérifier', run: () => void checkForUpdates() } };
-    case 'available':
-      return { text: `Version ${s.version} disponible`, action: { label: 'Mettre à jour', run: installUpdate } };
-    case 'downloading':
-      return { text: `Téléchargement de la version ${s.version}… ${s.percent} %` };
-    case 'apk-ready':
-      return { text: `Version ${s.version} téléchargée`, action: { label: 'Installer', run: installUpdate } };
-    case 'ready':
-      return { text: `Version ${s.version} prête`, action: { label: s.light ? 'Recharger' : 'Redémarrer', run: installUpdate } };
-    case 'installing':
-      return { text: 'Installation…' };
-    case 'error':
-      return { text: s.message, action: { label: 'Réessayer', run: () => void checkForUpdates() } };
-    default:
-      return { text: '', action: { label: 'Vérifier les mises à jour', run: () => void checkForUpdates() } };
-  }
-}
+type Ops = Record<string, (...args: any[]) => unknown>;
 
 export default function App() {
-  const t = useColorScheme() === 'dark' ? NUIT : PAPIER;
+  const web = useRef<{ injectJavaScript(js: string): void } | null>(null);
   const update = useUpdateState();
-  const u = describe(update);
-  const faint = { color: t.ink, opacity: 0.55 };
+  const scheme = useColorScheme();
+  const [chrome, setChrome] = useState({ bg: scheme === 'light' ? PAPER.light : PAPER.dark, dark: scheme !== 'light' });
+
+  const inject = useCallback((js: string) => web.current?.injectJavaScript(`try{${js}}catch(e){};true;`), []);
+
+  // l'état des mises à jour, transmis à la page (Réglages)
+  useEffect(() => {
+    inject(`window.NBAndroid && NBAndroid._event('update', ${JSON.stringify(update)})`);
+  }, [update, inject]);
+
+  // l'app passe en arrière-plan : la page finit d'enregistrer
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') inject(`window.NBAndroid && NBAndroid._event('pause')`);
+    });
+    return () => sub.remove();
+  }, [inject]);
+
+  // le bouton Retour : la page ferme ce qui est ouvert, sinon on quitte
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      inject(`if (!(window.nbBack && nbBack())) NBAndroid.call('exit')`);
+      return true;
+    });
+    return () => sub.remove();
+  }, [inject]);
+
+  const ops: Ops = {
+    load: () => store.load(),
+    save: (text: string) => store.save(text),
+    mediaGet: (k: string) => store.mediaGet(k),
+    mediaPut: (k: string, v: string) => store.mediaPut(k, v),
+    mediaList: () => store.mediaList(),
+    googleInfo: () => google.info(),
+    googleSignIn: () => google.signIn(),
+    googleSignOut: () => google.signOut(),
+    googleRequest: (r: google.HttpRequest) => google.request(r),
+    updateCheck: async () => {
+      await checkForUpdates();
+      return null;
+    },
+    updateInstall: () => installUpdate(),
+    chrome: (c: { bg: string; dark: boolean }) => setChrome(c),
+    openFile: (name: string, mime: string, data: string) => openFile(name, mime, data),
+    exit: () => BackHandler.exitApp(),
+    paused: () => null,
+  };
+
+  const onMessage = async (e: WebViewMessageEvent) => {
+    let msg: { id: number; op: string; args: unknown[] };
+    try {
+      msg = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    const fn = ops[msg.op];
+    try {
+      if (!fn) throw new Error('Opération inconnue : ' + msg.op);
+      const v = await fn(...(msg.args || []));
+      inject(`NBAndroid._reply(${msg.id}, true, ${JSON.stringify(v === undefined ? null : v)})`);
+    } catch (err) {
+      inject(`NBAndroid._reply(${msg.id}, false, ${JSON.stringify(err instanceof Error ? err.message : String(err))})`);
+    }
+  };
 
   return (
-    <View style={[styles.root, { backgroundColor: t.paper }]}>
-      <StatusBar style={t === NUIT ? 'light' : 'dark'} />
-      <Text style={[styles.suite, faint, { fontFamily: MONO }]}>GRIMOIRE</Text>
-      <Text style={[styles.title, { color: t.ink, fontFamily: SERIF }]}>Note Book</Text>
-      <Text style={[styles.line, faint, { fontFamily: SERIF }]}>Coquille de test · version {APP_VERSION}</Text>
-      {updatesSupported && (
-        <View style={styles.update}>
-          {!!u.text && <Text style={[styles.small, faint, { fontFamily: MONO }]}>{u.text}</Text>}
-          {u.action && (
-            <Pressable onPress={u.action.run} hitSlop={12}>
-              <Text style={[styles.small, styles.link, { color: t.ink, fontFamily: MONO }]}>{u.action.label}</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-    </View>
+    <SafeAreaProvider>
+      <SafeAreaView style={[styles.root, { backgroundColor: chrome.bg }]} edges={['top', 'bottom', 'left', 'right']}>
+        <StatusBar style={chrome.dark ? 'light' : 'dark'} />
+        <WebView
+          ref={web as never}
+          source={{ uri: START }}
+          style={{ backgroundColor: chrome.bg }}
+          originWhitelist={['*']}
+          injectedJavaScriptBeforeContentLoaded={bridgeScript(APP_VERSION)}
+          onMessage={onMessage}
+          onLoadEnd={() => inject(`window.NBAndroid && NBAndroid._event('update', ${JSON.stringify(update)})`)}
+          javaScriptEnabled
+          domStorageEnabled
+          allowFileAccess
+          allowFileAccessFromFileURLs
+          allowUniversalAccessFromFileURLs
+          mediaPlaybackRequiresUserAction={false}
+          mediaCapturePermissionGrantType="grant"
+          allowsInlineMediaPlayback
+          setSupportMultipleWindows={false}
+          overScrollMode="never"
+          textZoom={100}
+          onShouldStartLoadWithRequest={(req: ShouldStartLoadRequest) => {
+            // la page de l'app (et les intégrations dans les notes) restent ici ; un lien vers un site s'ouvre dans le navigateur
+            if (req.url.startsWith('file://') || req.url.startsWith('about:') || req.url.startsWith('data:') || req.url.startsWith('blob:')) return true;
+            if (req.isTopFrame === false) return true;
+            Linking.openURL(req.url).catch(() => {});
+            return false;
+          }}
+        />
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  suite: { fontSize: 11, letterSpacing: 4, marginBottom: 6 },
-  title: { fontSize: 44, marginBottom: 14 },
-  line: { fontSize: 16, fontStyle: 'italic' },
-  update: { marginTop: 40, alignItems: 'center', gap: 10 },
-  small: { fontSize: 12, letterSpacing: 0.5, textAlign: 'center' },
-  link: { textDecorationLine: 'underline' },
-});
+const styles = StyleSheet.create({ root: { flex: 1 } });

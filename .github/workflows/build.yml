@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test
+      # la maquette devient l'app : s'arrête si une retouche ne s'applique plus (voir scripts/port-maquette.mjs)
+      - run: node scripts/port-maquette.mjs
       - id: v
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
@@ -39,7 +41,13 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - run: npx expo export -p web --output-dir dist
+      - run: node scripts/port-maquette.mjs
+      - name: Code secret Google (depuis les secrets GitHub, jamais dans le dépôt)
+        working-directory: desktop
+        shell: bash
+        env:
+          SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
+        run: node -e "require('fs').writeFileSync('google-oauth.json', JSON.stringify({ clientSecret: process.env.SECRET || '' }))"
       - name: Installateur Windows
         working-directory: desktop
         run: |
@@ -47,7 +55,7 @@ jobs:
           npx electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=${{ needs.check.outputs.version }}"
       # Mise à jour légère de l'app PC (sans réinstaller) : web-<version>.gz + web-update.json, à côté de l'installateur
       # (tous les fichiers dans le même dossier, sinon la publication les range dans des sous-dossiers).
-      - run: node scripts/pack-web.mjs dist desktop/release
+      - run: node scripts/pack-web.mjs web desktop/release
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -69,6 +77,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 17 }
       - run: npm ci
+      - run: node scripts/port-maquette.mjs
       - run: npx expo prebuild --platform android --no-install --clean
       # La clé de signature de Note Book (secrets GitHub, jamais dans le dépôt). Toujours la même :
       # un téléphone refuse une mise à jour signée par une autre clé. Sans elle, on s'arrête plutôt que de

@@ -4,13 +4,14 @@
 // - avant de fermer, on laisse l'app finir d'enregistrer ;
 // - les mises à jour automatiques (voir plus bas).
 // Fonctionnement repris de Grimoire - Dream Map.
-const { app, BrowserWindow, ipcMain, net, protocol, screen, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, net, protocol, screen, session, shell, Menu } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { pathToFileURL } = require('url');
 const { autoUpdater } = require('electron-updater');
+const google = require('./google');
 
 const SCHEME = 'app';
 const HOST = 'notebook';
@@ -18,6 +19,7 @@ const OWNER = 'Pink-Rain';
 const REPO = 'Grimoire_Ink_NoteBook';
 const DEFAULT_SIZE = { width: 1200, height: 800 };
 const PAPER = { light: '#fbfbf8', dark: '#0e0e0f' };
+app.setName('Grimoire - Note Book');
 
 // Une seule fenêtre Note Book ouverte à la fois.
 if (!app.requestSingleInstanceLock()) {
@@ -35,7 +37,12 @@ protocol.registerSchemesAsPrivileged([
 // (sans réinstaller : l'app se recharge simplement). La « coque » PC (ce fichier et preload.js) porte le numéro
 // SHELL : si une nouvelle version demande une coque plus récente, on repasse par l'installateur complet.
 const SHELL = require('./package.json').notebookShell || 1;
-const bundledRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'dist');
+const bundledRoot = app.isPackaged ? path.join(process.resourcesPath, 'web') : path.join(__dirname, '..', 'web');
+/* les dessins (encre/, menu/illustrations/) viennent avec l'installateur ; une mise à jour légère ne les contient pas.
+   Si une version change les dessins, son « assets » diffère : on passe alors par l'installateur complet. */
+function assetsId(dir) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, 'assets.json'), 'utf8')).id || ''; } catch { return ''; }
+}
 const liveDir = () => path.join(app.getPath('userData'), 'web-live');
 let webRoot = bundledRoot;
 let webVersion = app.getVersion();
@@ -221,7 +228,7 @@ async function checkLight() {
   const m = await res.json();
   if (!m || !m.version || !m.file) return 'none';
   if (cmpVersions(m.version, webVersion) <= 0) return 'latest';
-  if ((m.shell || 1) > SHELL) {
+  if ((m.shell || 1) > SHELL || (m.assets && m.assets !== assetsId(bundledRoot))) {
     ulog('info', `La version ${m.version} demande une nouvelle coque (${m.shell}) : installateur complet.`);
     return 'shell';
   }
@@ -335,6 +342,54 @@ ipcMain.on('grimoire:open-update-log', () => {
   shell.openPath(updateLogPath());
 });
 
+// ---------- Les données (un fichier) et les médias (un fichier chacun), dans le dossier de l'app ----------
+const dataDir = () => path.join(app.getPath('userData'), 'notebook');
+const mediaDir = () => path.join(dataDir(), 'media');
+const dataFile = () => path.join(dataDir(), 'data.json');
+function ensureDirs() { fs.mkdirSync(mediaDir(), { recursive: true }); }
+ipcMain.handle('nb:load', () => {
+  ensureDirs();
+  try { return fs.readFileSync(dataFile(), 'utf8'); } catch { return null; }
+});
+let backedUp = false;
+ipcMain.handle('nb:save', (_e, text) => {
+  ensureDirs();
+  // une copie de sécurité du fichier tel qu'il était à l'ouverture (une fois par lancement)
+  if (!backedUp) { backedUp = true; try { fs.copyFileSync(dataFile(), path.join(dataDir(), 'data.sauvegarde.json')); } catch {} }
+  const tmp = dataFile() + '.tmp';
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, dataFile());
+  return true;
+});
+const mediaPath = (k) => { if (!/^m[0-9a-f]{8,64}$/.test(k)) throw new Error('Nom de média invalide'); return path.join(mediaDir(), k + '.txt'); };
+ipcMain.handle('nb:media-get', (_e, k) => { try { return fs.readFileSync(mediaPath(k), 'utf8'); } catch { return null; } });
+ipcMain.handle('nb:media-put', (_e, k, v) => { ensureDirs(); const f = mediaPath(k); if (!fs.existsSync(f)) { fs.writeFileSync(f + '.tmp', v); fs.renameSync(f + '.tmp', f); } return true; });
+ipcMain.handle('nb:media-list', () => { try { return fs.readdirSync(mediaDir()).filter((n) => n.endsWith('.txt')).map((n) => n.slice(0, -4)); } catch { return []; } });
+
+// ouvrir un fichier joint : copié dans le dossier temporaire, puis ouvert par le logiciel habituel
+ipcMain.handle('nb:open-file', async (_e, name, data) => {
+  const m = /^data:[^;,]*(;base64)?,(.*)$/s.exec(String(data || ''));
+  if (!m) throw new Error('Fichier illisible');
+  const dir = path.join(app.getPath('temp'), 'Note Book');
+  fs.mkdirSync(dir, { recursive: true });
+  const safe = String(name || 'fichier').replace(/[\\/:*?"<>|]+/g, '_').slice(0, 120) || 'fichier';
+  const file = path.join(dir, safe);
+  fs.writeFileSync(file, m[1] ? Buffer.from(m[2], 'base64') : Buffer.from(decodeURIComponent(m[2])));
+  const err = await shell.openPath(file);
+  if (err) throw new Error(err);
+  return true;
+});
+
+// ---------- Connexion Google (synchro), voir google.js ----------
+ipcMain.handle('nb:google-info', () => ({ configured: google.isConfigured(), account: google.getAccount() }));
+ipcMain.handle('nb:google-sign-in', () =>
+  google.signIn(() => {
+    if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  }),
+);
+ipcMain.handle('nb:google-sign-out', () => google.signOut());
+ipcMain.handle('nb:google-request', (_e, req) => google.authorizedRequest(req));
+
 ipcMain.on('grimoire:get-initial', (e) => {
   e.returnValue = { appVersion: webVersion };
 });
@@ -353,12 +408,22 @@ app.whenReady().then(() => {
   // Sert les fichiers de l'app web depuis app://notebook/...
   protocol.handle(SCHEME, (req) => {
     const { pathname } = new URL(req.url);
-    let file = path.normalize(path.join(webRoot, decodeURIComponent(pathname)));
+    const rel = decodeURIComponent(pathname);
+    let file = path.normalize(path.join(webRoot, rel));
     if (!file.startsWith(webRoot)) return new Response('Interdit', { status: 403 });
+    if (!fs.existsSync(file) && webRoot !== bundledRoot) file = path.normalize(path.join(bundledRoot, rel));
+    if (!file.startsWith(webRoot) && !file.startsWith(bundledRoot)) return new Response('Interdit', { status: 403 });
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(webRoot, 'index.html');
     return net.fetch(pathToFileURL(file).toString());
   });
 
+  // le micro (notes vocales) : permis seulement à l'app elle-même
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    cb(permission === 'media' && String(details.requestingUrl || '').startsWith(`${SCHEME}://${HOST}/`));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission, origin) => permission === 'media' && String(origin || '').startsWith(`${SCHEME}://${HOST}`));
+
+  google.init();
   createWindow();
   setupUpdates();
 });

@@ -18,6 +18,23 @@ contextBridge.exposeInMainWorld('grimoireDesktop', {
   onBeforeClose: (handler) => {
     beforeClose = handler;
   },
+  // les données et les médias (voir app/host.js)
+  store: {
+    load: () => ipcRenderer.invoke('nb:load'),
+    save: (text) => ipcRenderer.invoke('nb:save', text),
+    mediaGet: (k) => ipcRenderer.invoke('nb:media-get', k),
+    mediaPut: (k, v) => ipcRenderer.invoke('nb:media-put', k, v),
+    mediaList: () => ipcRenderer.invoke('nb:media-list'),
+  },
+  // ouvrir un fichier joint avec le logiciel habituel du PC
+  openFile: (name, data) => ipcRenderer.invoke('nb:open-file', name, data),
+  // la connexion Google (synchro)
+  google: {
+    info: () => ipcRenderer.invoke('nb:google-info'),
+    signIn: () => ipcRenderer.invoke('nb:google-sign-in'),
+    signOut: () => ipcRenderer.invoke('nb:google-sign-out'),
+    request: (req) => ipcRenderer.invoke('nb:google-request', req),
+  },
   update: {
     get: () => ipcRenderer.sendSync('grimoire:get-update'),
     onChange: (cb) => {

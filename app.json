@@ -9,8 +9,11 @@
       "allowBackup": true,
       "softwareKeyboardLayoutMode": "resize",
       "permissions": [
-        "android.permission.REQUEST_INSTALL_PACKAGES"
-      ]
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ],
+      "backgroundColor": "#0e0e0f"
     },
     "web": {
       "name": "Grimoire - Note Book",
@@ -18,7 +21,9 @@
       "lang": "fr"
     },
     "plugins": [
-      "./plugins/withReleaseSigning.js"
+      "./plugins/withReleaseSigning.js",
+      "./plugins/withWebAssets.js",
+      "./plugins/withBackupRules.js"
     ]
   }
 }

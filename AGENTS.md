@@ -4,14 +4,35 @@ La personne dirige le projet et décide de tout ce qui touche au design et aux f
 de passation (hors dépôt) avec les décisions de design ; la maquette validée est un artefact claude.ai.
 Langue du projet : français (code commenté en français, textes de l'app en français).
 
-## État actuel
+## Comment l'app est faite (depuis la 0.2.0)
 
-L'app n'est **pas encore codée**. Le dépôt contient la chaîne de fabrication et de mise à jour, éprouvée avec une
-**coquille de test** (`src/App.tsx` : titre, version, état de la mise à jour). Elle sera remplacée par la vraie app ;
-garder `src/platform/updates.ts` et le bandeau de mise à jour qui en découlera.
+**L'app est la maquette.** La maquette validée (artefact claude.ai) est recopiée telle quelle dans `maquette/`
+(index.html, ink.js, sceau.js, etiquettes.js, menu/, encre/). `scripts/port-maquette.mjs` en fabrique l'app dans
+`web/` (pas dans le dépôt) : le script principal devient `web/notebook.js`, avec une liste de **retouches** précises
+(bibliothèque vide au départ, enregistrement sur l'appareil, livre neuf, vocaux réels, gros fichiers, plein écran…).
+Si la maquette change à un endroit retouché, le script s'arrête et dit lequel : adapter la retouche, jamais
+`maquette/` à la main. Pour reprendre une nouvelle maquette : la relire (Artifact read), la recopier dans `maquette/`,
+relancer `npm run app`, vérifier.
 
-Base technique reprise de Grimoire - Dream Map (dépôt Pink-Rain/Grimoire_Dream_Map, à relire au besoin) :
-Expo SDK 58 / React Native 0.88 + TypeScript ; Electron pour le .exe ; synchro Google Drive (appDataFolder) à venir.
+Ce que l'app ajoute (`app/`, copié dans `web/`) :
+- `host.js` : enregistrement (remplace localStorage) ; les données « data: » de plus de 4 Ko (images, vocaux,
+  fichiers) deviennent des médias à part (`nbmedia:<clé>`, clé = empreinte) ; chaque élément reçoit sa date de
+  modification `_m` (et `db._stamps` pour les collections-objets et l'ordre) pour la synchro.
+- `merge.js` : la fusion de deux versions (élément par élément, le plus récent gagne ; « deleted » se propage ;
+  l'ordre suit le côté changé en dernier, les nouveaux à la fin). Tests : `src/sync/merge.test.ts`.
+- `ext.js` : livre neuf (`nbCreateBook`), vocaux (`nbRec`, `togglePlay`), Réglages (Synchronisation, Mises à jour),
+  synchro Drive (`NBSync`, fichier `notebook.json` + un fichier par média dans appDataFolder), intégrations réelles
+  (au toucher), ouverture des fichiers joints, bouton Retour Android (`nbBack`).
+- `boot.js` : attend les données, puis charge notebook.js et ext.js. `fonts/` : les polices, sans internet.
+
+Les plateformes :
+- **PC** (`desktop/`) : Electron sert `web/` en `app://notebook/`. Données : `userData/notebook/data.json`
+  (+ `data.sauvegarde.json` à chaque lancement) et `media/<clé>.txt`. Google : `google.js` (navigateur + 127.0.0.1 + PKCE).
+- **Android** (`src/App.tsx`) : une WebView sur `file:///android_asset/web/index.html` (copié par
+  `plugins/withWebAssets.js`). Le pont : `src/android/bridge.ts` (window.NBAndroid, fetch des fichiers locaux) ;
+  données dans `documentDirectory/notebook/` (`src/android/storage.ts`, médias exclus de la sauvegarde Android) ;
+  Google natif (`src/android/google.ts`) ; fichiers joints ouverts par Android (`src/android/files.ts`).
+- Dans un navigateur (développement : `npx http-server web` ou équivalent) : localStorage + IndexedDB.
 
 ## Fabrication et publication (`.github/workflows/build.yml`)
 
@@ -26,9 +47,9 @@ Expo SDK 58 / React Native 0.88 + TypeScript ; Electron pour le .exe ; synchro G
 
 ## Mises à jour automatiques
 
-- **PC** (`desktop/main.js`) : d'abord la **mise à jour légère** (`web-update.json` + `web-<v>.gz` : seulement
-  l'intérieur de l'app, qui se recharge) ; si la version demande une coque plus récente (`notebookShell` dans
-  `desktop/package.json`), installateur complet par electron-updater (`latest.yml` + `.blockmap`).
+- **PC** (`desktop/main.js`) : d'abord la **mise à jour légère** (`web-update.json` + `web-<v>.gz` : l'app sans
+  les dessins, ≈ 600 Ko, qui se recharge) ; si la version demande une coque plus récente (`notebookShell` dans
+  `desktop/package.json`) ou d'autres dessins (`web/assets.json`), installateur complet par electron-updater.
   **Augmenter `notebookShell`** dès qu'on modifie `desktop/main.js`, `preload.js` ou les dépendances Electron.
   Ordre du redémarrage (appris sur Dream Map) : enregistrer (`flushRenderer`) → `allowClose = true` →
   `quitAndInstall(true, true)`. Journal : `userData/update.log`. Test local : `NOTEBOOK_TEST_UPDATES=<url>/`.
@@ -44,7 +65,7 @@ Expo SDK 58 / React Native 0.88 + TypeScript ; Electron pour le .exe ; synchro G
 - Ne jamais changer de clé : les téléphones refuseraient la mise à jour. Pour le Play Store, utiliser cette même
   clé comme clé de signature de l'app (Play App Signing, « utiliser ma propre clé »).
 
-## Google (synchro, à coder)
+## Google (synchro)
 
 - Projet Google Cloud « Grimoire Note Book », séparé de Dream Map ; portée `drive.appdata` seulement ;
   pas de logo dans Branding (sinon vérification longue). Marche à suivre : `docs/MISE-EN-PLACE.md`.
@@ -52,9 +73,8 @@ Expo SDK 58 / React Native 0.88 + TypeScript ; Electron pour le .exe ; synchro G
   - PC (« Note Book PC », Application de bureau) : `403770867311-8j5q1u7bg2mgje64d39l3hkh6vrc4g5n.apps.googleusercontent.com`
   - Android (« Note Book Android ») : `403770867311-4h941sat0i5kq4j3022ptuh1nqe8avrv.apps.googleusercontent.com`
     (pas besoin dans le code : Google reconnaît l'app par le package et la SHA-1).
-- PC : client « Application de bureau » ; l'ID client ira dans le code, le code secret est le secret GitHub
-  `GOOGLE_DESKTOP_CLIENT_SECRET`, à écrire dans `desktop/google-oauth.json` au moment de la fabrication
-  (comme Dream Map : voir son `build.yml` et `desktop/google.js`), à ajouter avec la synchro.
+- PC : l'ID client est dans `desktop/google.js` ; le code secret est le secret GitHub `GOOGLE_DESKTOP_CLIENT_SECRET`,
+  écrit dans `desktop/google-oauth.json` au moment de la fabrication (build.yml). Sans lui : « Pas disponible ».
 - Android : client « Android », package `com.pinkrain.grimoire.notebook` + SHA-1 ci-dessus ;
   `@react-native-google-signin/google-signin` sans Firebase (comme Dream Map).
 

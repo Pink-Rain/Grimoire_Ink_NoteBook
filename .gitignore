@@ -48,3 +48,4 @@ desktop/google-oauth.json
 
 # Page de présentation préparée (scripts/build-site.mjs)
 _site/
+web/

@@ -1,0 +1,118 @@
+// Fabrique l'app (dossier web/) à partir de la maquette validée (dossier maquette/) et de ce que l'app y ajoute (app/).
+// Utilisation : node scripts/port-maquette.mjs
+//
+// La maquette reste la référence : quand elle change, on la recopie dans maquette/ et on relance ce script.
+// Chaque retouche ci-dessous cherche un passage précis de la maquette ; si la maquette a changé à cet endroit,
+// le script s'arrête et dit lequel : il faut alors adapter la retouche (jamais retoucher maquette/ à la main).
+// Les fichiers venus de ClaudeIcones (sceau.js, etiquettes.js, menu/menu.js) sont copiés tels quels.
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = path.join(root, 'maquette');
+const APP = path.join(root, 'app');
+const OUT = path.join(root, 'web');
+
+/* ---------- les retouches du code de la maquette ---------- */
+const PATCHES = [
+  ['pas de « bibliothèque géante » (outil de la maquette)',
+    'const GEANT = +(window.GRIMOIRE_GEANT || 0);',
+    'const GEANT = 0;'],
+  ['au premier lancement, une bibliothèque vide (pas les livres d’exemple)',
+    'let settings = { ...DEF }, db = seedData();',
+    'let settings = { ...DEF }, db = window.NB_APP ? nbEmptyDb() : seedData();'],
+  ['on ouvre sur la bibliothèque',
+    "const state = { view: GEANT ? 'library' : 'page', page: 'p1', book: 'b1', open: new Set(['c1', 'c2', 'c3']), recent: ['p1', 'p4', 'p7'], reveal: true, triIdx: 0 };",
+    "const state = { view: 'library', page: null, book: null, open: new Set(), recent: [], reveal: true, triIdx: 0 };"],
+  ['les données viennent du fichier de l’appareil',
+    'const raw = localStorage.getItem(KEY);',
+    'const raw = window.NB_APP ? NBHost.getItem(KEY) : localStorage.getItem(KEY);'],
+  ['les données vont dans le fichier de l’appareil',
+    'try { localStorage.setItem(KEY, JSON.stringify({ settings, db })); } catch (e) { }',
+    'try { const t = JSON.stringify({ settings, db }); if (window.NB_APP) NBHost.setItem(KEY, t); else localStorage.setItem(KEY, t); } catch (e) { }'],
+  ['pas de « Carnet neuf » d’exemple',
+    "if (!GEANT && !db.books.some(b => b.id === 'b5'))",
+    "if (!GEANT && !window.NB_APP && !db.books.some(b => b.id === 'b5'))"],
+  ['pas de livre « Essais » (banc d’essai de la maquette)',
+    'if (!GEANT) addEssais();',
+    'if (!GEANT && !window.NB_APP) addEssais();'],
+  ['« + Nouveau livre » crée un livre',
+    "if (q('[data-newbook]')) { toast('Créer un livre : prochaine maquette.'); return; }",
+    "if (q('[data-newbook]')) { nbCreateBook(); return; }"],
+  ['un livre sans page s’ouvre sur sa page de livre',
+    'state.book = b; if (first) goPage(first); return; }',
+    'state.book = b; if (first) goPage(first); else nbOpenEmptyBook(b); return; }'],
+  ['les vocaux s’enregistrent pour de vrai (note Vocal et galerie)',
+    /if \(\(el = q\('\[data-rec\]'\)\)\) \{\n[\s\S]*?\n      return true;\n    \}/,
+    "if ((el = q('[data-rec]'))) { nbRec(el, b, redo); return true; }\n    if ((el = q('[data-grec]'))) { nbRec(el, b.items[+el.dataset.grec], redo); return true; }"],
+  ['un vocal ajouté à une galerie commence vide',
+    "k2 === 'vocal' ? { k: 'vocal', dur: 15, titre: '', legende: '' }",
+    "k2 === 'vocal' ? { k: 'vocal', dur: 0, titre: '', legende: '' }"],
+  ['dans une galerie, un vocal a son bouton Enregistrer',
+    '<span class="vt">${mmss(it.dur || 0)}</span></div></div>`;',
+    '<span class="vt">${mmss(it.dur || 0)}</span></div>${big ? `<button class="rec" data-grec="${i}"><i></i><span>${it.audio ? \'Enregistrer à nouveau\' : \'Enregistrer\'}</span></button>` : \'\'}</div>`;'],
+  ['les gros fichiers sont gardés en entier',
+    'if (f.size > 4e6) { done(); return true; }   /* trop gros pour la maquette : la fiche seulement */',
+    "if (f.size > 300e6) { toast('Fichier trop lourd : 300 Mo au plus.'); return true; }"],
+  ['PC ou téléphone : selon la largeur de la fenêtre (plus de simulation)',
+    "const isPhone = () => settings.view === 'phone' || window.innerWidth < 720;",
+    'const isPhone = () => window.innerWidth < 720;'],
+  ['sans aucun livre, le sommaire garde la Corbeille et les Réglages',
+    'const b = bookById(state.book) || db.books[0], M = window.NoteBookMenu; if (!M) return;',
+    "const b = bookById(state.book) || db.books[0], M = window.NoteBookMenu; if (!M) return;\n  if (!b) { drawer.innerHTML = '<div class=\"mbas\" style=\"top:48px\"><button data-go-trash>Corbeille</button><button data-settings>Réglages</button></div>'; return; }"],
+  ['pas de cadre de téléphone simulé',
+    "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
+    "app.classList.toggle('framed', false);"],
+];
+
+/* ---------- la page ---------- */
+const HEAD_PATCHES = [
+  ['les polices viennent avec l’app',
+    /<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\n<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>\n<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?[^"]*">/,
+    `<link rel="stylesheet" href="fonts/fonts.css">
+<style id="nb-app">
+/* L'app : plein écran, sans le banc d'essai de la maquette. */
+:root { padding: 0 !important; }
+html, body { height: 100%; overflow: hidden; }
+body { padding: 0 !important; margin: 0; }
+#bench { display: none !important; }
+#stage { display: block !important; }
+#app { height: 100vh !important; height: 100dvh !important; border-top: 0 !important; }
+</style>`],
+  ['le titre de la fenêtre', '<title>Grimoire Note Book</title>', '<title>Note Book</title>'],
+];
+
+function apply(text, patches, where) {
+  for (const [why, from, to] of patches) {
+    const n = typeof from === 'string' ? text.split(from).length - 1 : (text.match(new RegExp(from.source, 'g')) || []).length;
+    if (n !== 1) throw new Error(`${where} : retouche « ${why} » : ${n === 0 ? 'passage introuvable' : n + ' passages trouvés'} dans la maquette.`);
+    text = typeof from === 'string' ? text.replace(from, () => to) : text.replace(from, () => to);
+  }
+  return text;
+}
+
+const html = readFileSync(path.join(SRC, 'index.html'), 'utf8');
+const at = html.indexOf('<script>');
+const end = html.indexOf('</script>', at);
+if (at < 0 || end < 0 || html.indexOf('<script>', at + 1) >= 0) throw new Error('index.html : le script principal de la maquette est introuvable (ou il y en a plusieurs).');
+const code = apply(html.slice(at + '<script>'.length, end), PATCHES, 'notebook.js');
+let page = html.slice(0, at) + '<script src="host.js"></script>\n<script src="merge.js"></script>\n<script src="boot.js"></script>' + html.slice(end + '</script>'.length);
+page = apply(page, HEAD_PATCHES, 'index.html');
+if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html : une police est encore chargée en ligne.');
+
+/* ---------- le dossier web/ ---------- */
+if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT, { recursive: true });
+for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
+writeFileSync(path.join(OUT, 'index.html'), page);
+/* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */
+const h = createHash('sha256');
+for (const dir of ['encre', 'menu/illustrations']) {
+  for (const f of readdirSync(path.join(OUT, dir)).sort()) { h.update(dir + '/' + f); h.update(readFileSync(path.join(OUT, dir, f))); }
+}
+writeFileSync(path.join(OUT, 'assets.json'), JSON.stringify({ id: h.digest('hex').slice(0, 16) }));
+console.log(`web/ prêt : ${PATCHES.length + HEAD_PATCHES.length} retouches appliquées à la maquette.`);

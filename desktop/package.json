@@ -1,7 +1,7 @@
 {
   "name": "grimoire-note-book-desktop",
   "productName": "Grimoire - Note Book",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Grimoire - Note Book (application PC)",
   "author": "Grimoire",
   "main": "main.js",
@@ -19,12 +19,17 @@
     "files": [
       "main.js",
       "preload.js",
+      "google.js",
       "package.json"
     ],
     "extraResources": [
       {
-        "from": "../dist",
+        "from": "../web",
         "to": "web"
+      },
+      {
+        "from": "google-oauth.json",
+        "to": "google-oauth.json"
       }
     ],
     "win": {
@@ -52,7 +57,7 @@
       }
     ]
   },
-  "notebookShell": 1,
+  "notebookShell": 2,
   "dependencies": {
     "electron-updater": "^6.8.11"
   },

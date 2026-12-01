@@ -1,10 +1,10 @@
 # Grimoire - Note Book
 
 **Note Book** est une application de la suite **Grimoire** : des livres pour tes notes, avec chapitres,
-sous-chapitres, pages et post-it. Pour Windows et Android. Les données restent sur ton appareil.
+sous-chapitres, pages et notes. Pour Windows et Android. Les données restent sur ton appareil.
 
-> En préparation : l'app n'est pas encore codée. Le dépôt contient pour l'instant la chaîne de fabrication et
-> de mise à jour, avec une « coquille de test » vide.
+L'app est la maquette validée (dossier `maquette/`), transformée par `scripts/port-maquette.mjs`, avec ce que l'app
+y ajoute (dossier `app/`) : enregistrement sur l'appareil, synchro Google Drive, mises à jour.
 
 - **Page de présentation** : https://pink-rain.github.io/Grimoire_Ink_NoteBook/
 - **Télécharger** : onglet [Releases](../../releases) — `Grimoire-Note-Book-Setup-….exe` pour Windows,

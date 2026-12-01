@@ -1,6 +1,7 @@
-// Prépare la mise à jour légère de l'app PC (sans installateur) à partir de dist/ :
-// - web-<version>.gz : tous les fichiers de la version web, en un seul fichier compressé ;
-// - web-update.json : version, n° de coque PC nécessaire, nom et empreinte du fichier.
+// Prépare la mise à jour légère de l'app PC (sans installateur) à partir de web/ :
+// - web-<version>.gz : les fichiers de l'app en un seul fichier compressé, SANS les dessins (encre/, menu/illustrations/),
+//   qui viennent avec l'installateur ;
+// - web-update.json : version, n° de coque PC nécessaire, empreinte des dessins, nom et empreinte du fichier.
 // Lancé par la fabrication (GitHub Actions), publié avec chaque version. Voir desktop/main.js.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -9,24 +10,27 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dist = path.resolve(root, process.argv[2] ?? 'dist');
+const web = path.resolve(root, process.argv[2] ?? 'web');
 const outDir = path.resolve(root, process.argv[3] ?? '.');
 const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 const shell = JSON.parse(readFileSync(path.join(root, 'desktop/package.json'), 'utf8')).notebookShell ?? 1;
+const assets = JSON.parse(readFileSync(path.join(web, 'assets.json'), 'utf8')).id;
+const SKIP = new Set(['encre', 'menu/illustrations']);
 
 const files = {};
 (function walk(dir) {
   for (const name of readdirSync(dir)) {
-    const full = path.join(dir, name);
+    const full = path.join(dir, name), rel = path.relative(web, full).split(path.sep).join('/');
+    if (SKIP.has(rel)) continue;
     if (statSync(full).isDirectory()) walk(full);
-    else files[path.relative(dist, full).split(path.sep).join('/')] = readFileSync(full).toString('base64');
+    else files[rel] = readFileSync(full).toString('base64');
   }
-})(dist);
-if (!files['index.html']) throw new Error('dist/index.html manquant');
+})(web);
+if (!files['index.html']) throw new Error('web/index.html manquant');
 
 const gz = gzipSync(Buffer.from(JSON.stringify({ version, files })), { level: 9 });
 const file = `web-${version}.gz`;
 writeFileSync(path.join(outDir, file), gz);
-const manifest = { version, shell, file, sha256: createHash('sha256').update(gz).digest('hex'), size: gz.length };
+const manifest = { version, shell, assets, file, sha256: createHash('sha256').update(gz).digest('hex'), size: gz.length };
 writeFileSync(path.join(outDir, 'web-update.json'), JSON.stringify(manifest, null, 2));
-console.log(`Mise à jour légère : ${file} (${Math.round(gz.length / 1024)} ko, ${Object.keys(files).length} fichiers, coque ${shell})`);
+console.log(`Mise à jour légère : ${file} (${Math.round(gz.length / 1024)} ko, ${Object.keys(files).length} fichiers, coque ${shell}, dessins ${assets})`);
