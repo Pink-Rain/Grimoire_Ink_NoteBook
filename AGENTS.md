@@ -57,7 +57,17 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
 - `modules.js` : Aujourd'hui, pioche (`note.pioche`), micro-saison, Ce qui a bougé, filtre, matin/soir (`m.soir`, `m.soirH`),
   modules proposés (`db.gardeNon`), style (`m.style`), taille (`m.taille`), résumé (`m.resume`).
 - `types.js` : le type Observation (`{ t: 'observe', a, av, b }`), l'objectif par semaine du Suivi d'habitudes (`b.obj`).
-- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js et types.js. `fonts/` : les polices, sans internet.
+- `telephone.js` (0.6.2, chargé en dernier) : le clavier du téléphone. L'app Android est « bord à bord » (Android 15+) : le
+  clavier se pose par-dessus la WebView ; `src/App.tsx` réserve sa hauteur en bas (événements `keyboardDidShow/Hide`), la page
+  rétrécit. Ici : pas de redessin du formulaire quand seule la hauteur change pendant qu'on écrit (`nbKbResize`, retouche du
+  port), champ ou curseur ramené en vue (`nbRevealFocus`), pop-up replacé (`nbPopPlace`, organiser.js, toujours dans l'écran),
+  bouton + retiré pendant qu'on écrit (`#app.nbecrit`) ; messages (toasts) lisibles en entier.
+- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js, types.js
+  et telephone.js. `fonts/` : les polices, sans internet.
+- **Noms globaux** : tous les fichiers partagent les mêmes noms (`const`/`function` au niveau du fichier). Ne jamais réutiliser
+  un nom de `window.…` : en 0.6.0, `const nbBack` (regard.js) a caché `window.nbBack` et le bouton Retour d'Android ne
+  faisait plus rien (devenu `nbRevenue`). `window.nbBack` (ext.js) ferme dans l'ordre : pop-up, arc du +, édition sur
+  place, panneau du formulaire, fenêtre, menu, autocollants, « arranger », puis revient en arrière.
 
 Les plateformes :
 - **PC** (`desktop/`) : Electron sert `web/` en `app://notebook/`. Données : `userData/notebook/data.json`

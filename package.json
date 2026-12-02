@@ -1,6 +1,6 @@
 {
   "name": "grimoire-note-book",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "main": "index.ts",
   "private": true,
   "scripts": {
@@ -33,5 +33,5 @@
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
-  "nbAndroidShell": 2
+  "nbAndroidShell": 3
 }

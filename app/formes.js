@@ -9,7 +9,7 @@
    pathOf, children, touch, kindOf, noteText, noteHTML, layoutMosaic, watchNotes, inkify, isPhone, plural, relTime, fmtDay, fmtValue, GNAME, GENRES,
    NOTE_ICONS, echLabel, S, handLine, handCircle, reglagesIcon, ro, drawFrame, nearEdge, newNode, touchF, refreshForm, sheetKind,
    nbPop, nbPopOpen, nbPopFill, nbPopClose, nbLieu, nbGarde, nbLieuNotes, nbLieuPages, nbLieuTypes, nbWhere, nbModTitle, nbRerender, nbArrange,
-   nbMatches, nbCondReady, nbCondHTML, nbPhrase, nbTypesAt, nbDateOf, nbISO, nbLocal, nbLocalSet, nbWaiting, nbBack, nbPageNotes, nbFavRow */
+   nbMatches, nbCondReady, nbCondHTML, nbPhrase, nbTypesAt, nbDateOf, nbISO, nbLocal, nbLocalSet, nbWaiting, nbRevenue, nbPageNotes, nbFavRow */
 
 /* ============ le titre court d'une note ============ */
 function nbTitle(n) { const t = (n.titre || noteText(n) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return t ? (t.length > 80 ? t.slice(0, 78) + '…' : t) : (GNAME[kindOf(n)] || 'Note'); }

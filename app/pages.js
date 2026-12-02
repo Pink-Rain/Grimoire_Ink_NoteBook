@@ -12,7 +12,7 @@
    notesOf, pathOf, children, touch, kindOf, noteHTML, layoutMosaic, watchNotes, inkify, isPhone, plural, relTime, fmtDay, fmtValue, GNAME,
    GENRES, NOTE_ICONS, echLabel, S, handLine, handCircle, reglagesIcon, ro, drawFrame, encrePad, nearEdge, DRAG, ICON, openDrawer, openForm,
    refreshForm, touchF, sheetKind, applyPreset, emptyValue, refTitle, nbPop, nbPopOpen, nbPopFill, nbPopClose, nbRerender, nbTypesAt, nbFam,
-   nbTitle, nbGroupsOf, nbSortNotes, NB_ORDRES, NB_GROUPABLE, NB_MOIS, NB_CAL, nbDayOf, nbVE, nbISO, nbParseDay, nbLocalSet, nbWaiting, nbBack,
+   nbTitle, nbGroupsOf, nbSortNotes, NB_ORDRES, NB_GROUPABLE, NB_MOIS, NB_CAL, nbDayOf, nbVE, nbISO, nbParseDay, nbLocalSet, nbWaiting, nbRevenue,
    nbPageNotes, nbMatches, nbGiveCond, nbRefs, nbFavRow, nbTagEditHTML, nbAussiDans, nbSerieCheck, nbCaseHTML, nbDescendants, nbReadyR,
    nbShortR, nbRuleText, nbRulePreview, nbAttractPages */
 
@@ -381,7 +381,7 @@ renderPage = function () {
       watchNotes(view); inkify(view);
     }
   }
-  $$('#view .note').forEach(el => { const n = db.notes.find(x => x.id === el.dataset.id); if (n && nbBack(n) && !$('.nbrevenue', el)) el.insertAdjacentHTML('beforeend', '<span class="nbrevenue">revenue</span>'); });
+  $$('#view .note').forEach(el => { const n = db.notes.find(x => x.id === el.dataset.id); if (n && nbRevenue(n) && !$('.nbrevenue', el)) el.insertAdjacentHTML('beforeend', '<span class="nbrevenue">revenue</span>'); });
   if (v.voisines) view.insertAdjacentHTML('beforeend', nbVoisinesHTML(pg));
   nbSerieCheck();
 };
@@ -432,7 +432,7 @@ renderDrawer = function () {
   db.nodes.forEach(x => {
     if (x.deleted) return;
     if (x.etat === 'terminee') { $$(`#drawer [data-mline="${x.id}"]`).forEach(l => l.classList.add('nbfini')); const m = $(`#drawer [data-nbchap="${x.id}"]`); if (m) m.closest('.mboite').classList.add('nbfini'); }
-    if (x.kind === 'page' && x.vue && x.vue.main && nbPageNotes(x).some(n => nbBack(n) || nbDatedToday(n))) $$(`#drawer [data-mline="${x.id}"] .txt`).forEach(t => { if (!$('.nbmain', t)) t.insertAdjacentHTML('beforeend', '<span class="nbmain" aria-label="Quelque chose aujourd’hui"></span>'); });
+    if (x.kind === 'page' && x.vue && x.vue.main && nbPageNotes(x).some(n => nbRevenue(n) || nbDatedToday(n))) $$(`#drawer [data-mline="${x.id}"] .txt`).forEach(t => { if (!$('.nbmain', t)) t.insertAdjacentHTML('beforeend', '<span class="nbmain" aria-label="Quelque chose aujourd’hui"></span>'); });
   });
 };
 /* l'état d'un chapitre (ou d'une page) depuis Atelier › Sommaire */

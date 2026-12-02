@@ -34,13 +34,23 @@ function nbPopFill(html) {
   const { el, anchor } = nbPop;
   el.querySelector('.nbpopin').innerHTML = html;
   inkify(el);
-  /* la place : sous ce qu'on a touché, sans sortir de l'écran */
-  const a = anchor.getBoundingClientRect(), r = app.getBoundingClientRect();
+  nbPopPlace();
+}
+/* la place : sous ce qu'on a touché, sans sortir de l'écran (redemandée quand l'écran change de taille : le clavier du
+   téléphone, voir telephone.js) */
+function nbPopPlace() {
+  if (!nbPop) return;
+  const { el, anchor } = nbPop, r = app.getBoundingClientRect();
+  /* ce qu'on a touché a pu être redessiné entre-temps : on garde alors la place, ramenée dans l'écran */
+  const a = anchor && anchor.isConnected ? anchor.getBoundingClientRect() : null;
+  const x0 = parseFloat(el.style.left) || 12, y0 = parseFloat(el.style.top) || 12;
   el.style.left = '0px'; el.style.top = '0px';
   const w = el.offsetWidth, h = el.offsetHeight;
-  let x = a.left - r.left, y = a.bottom - r.top + 8;
+  let x = a ? a.left - r.left : x0, y = a ? a.bottom - r.top + 8 : y0;
   x = Math.max(12, Math.min(x, r.width - w - 12));
-  if (y + h > r.height - 12) y = Math.max(12, a.top - r.top - h - 8);
+  if (y + h > r.height - 12) y = a ? a.top - r.top - h - 8 : r.height - h - 12;
+  /* toujours dans l'écran, même si ce qu'on a touché n'y est plus (le clavier du téléphone l'a recouvert) */
+  y = Math.max(12, Math.min(y, r.height - h - 12));
   el.style.left = x + 'px'; el.style.top = y + 'px';
   el._ik = null; drawInk(el); inkRO.observe(el);
 }

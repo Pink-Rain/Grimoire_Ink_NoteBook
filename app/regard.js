@@ -587,7 +587,8 @@ function nbMovedToast(moves, snaps) {
 
 /* ============ « Pas avant le… » : une note qui attend sa date ============ */
 const nbWaiting = n => !!n.until && n.until > nbISO(new Date());
-const nbBack = n => !!n.until && !nbWaiting(n) && !n.nbBack;
+/* (ne pas l'appeler nbBack : ce nom est celui du bouton Retour d'Android, window.nbBack dans ext.js) */
+const nbRevenue = n => !!n.until && !nbWaiting(n) && !n.nbBack;
 
 /* ============ ce que montre une page ============ */
 /* ses notes (sauf celles qui attendent) ; un miroir, aussi celles qui suivent sa règle ; un reflet, celles de l'autre page */
@@ -611,7 +612,7 @@ function nbPageNotes(pg, depth = 0) {
     out = [...out, ...aussi];
   }
   out = typeof nbSortPage === 'function' ? nbSortPage(pg, out) : out;
-  return [...out.filter(nbBack), ...out.filter(n => !nbBack(n))];   /* les notes revenues d'abord */
+  return [...out.filter(nbRevenue), ...out.filter(n => !nbRevenue(n))];   /* les notes revenues d'abord */
 }
 /* où une note apparaît aussi (miroirs, reflets) : pour Rangement, dans le formulaire */
 function nbAussiDans(n) {

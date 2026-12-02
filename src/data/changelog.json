@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.6.2",
+    "date": "2026-12-02",
+    "changes": [
+      "Téléphone : le clavier ne cache plus ce qu’on écrit. L’app se range au-dessus du clavier, dans les notes, le formulaire, la recherche, les étiquettes, l’Atelier, les tableaux de bord et les pop-ups ; un long texte reste visible ligne après ligne. (Sur Android, cette version demande d’installer la nouvelle app une fois.)",
+      "Le bouton Retour d’Android marche de nouveau (il ne faisait plus rien depuis la 0.6.0). Il ferme d’abord ce qui est ouvert : un pop-up, l’arc du +, une note modifiée sur place, un panneau du formulaire, une fenêtre, le menu, le mode autocollants ou « arranger » ; puis il revient en arrière.",
+      "Téléphone : le bouton + se retire pendant qu’on écrit (il cachait la fin des lignes).",
+      "Les messages avec « Annuler » ne perdent plus leur début ; au téléphone, un message long se lit en entier, sur deux lignes."
+    ]
+  },
+  {
     "version": "0.6.1",
     "date": "2026-12-01",
     "changes": [

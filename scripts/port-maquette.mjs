@@ -162,6 +162,13 @@ const PATCHES = [
   ['pas de cadre de téléphone simulé',
     "app.classList.toggle('framed', settings.view === 'phone' && window.innerWidth >= 720);",
     "app.classList.toggle('framed', false);"],
+  /* 0.6.2 : le téléphone (telephone.js) */
+  ['le clavier ne redessine pas le formulaire (sinon le champ disparaît et le clavier se referme)',
+    'else relayout(); if (form.note) refreshForm(); }, 120); });',
+    'else relayout(); if (form.note && !(window.nbKbResize && nbKbResize())) refreshForm(); }, 120); });'],
+  ['quitter un champ d’une fenêtre sans étiquette en cours ne fait pas d’erreur',
+    "function curTag() { const ui = form.tagUI; return ui.mode === 'edit'",
+    "function curTag() { const ui = form.tagUI || {}; return ui.mode === 'edit'"],
 ];
 
 /* ---------- la page ---------- */
@@ -220,7 +227,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'telephone.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

@@ -1,5 +1,5 @@
 /* Ink Notebook — le démarrage : on attend que les données soient lues sur l'appareil (host.js),
-   puis on charge l'app (notebook.js, la maquette) et ce que l'app y ajoute (ext.js). */
+   puis on charge l'app (notebook.js, la maquette) et ce que l'app y ajoute (ext.js… telephone.js, en dernier). */
 (function () {
   'use strict';
   window.NB_APP = true;
@@ -42,7 +42,7 @@
       document.body.appendChild(s);
     });
   }
-  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).then(function () { return load('regard.js'); }).then(function () { return load('formes.js'); }).then(function () { return load('pages.js'); }).then(function () { return load('modules.js'); }).then(function () { return load('types.js'); }).catch(function (e) {
+  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).then(function () { return load('regard.js'); }).then(function () { return load('formes.js'); }).then(function () { return load('pages.js'); }).then(function () { return load('modules.js'); }).then(function () { return load('types.js'); }).then(function () { return load('telephone.js'); }).catch(function (e) {
     console.error(e);
     document.body.insertAdjacentHTML('beforeend', '<p style="font-family:serif;padding:24px">Ink Notebook n’a pas pu démarrer : ' + String(e.message || e) + '</p>');
   });

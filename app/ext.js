@@ -4,7 +4,9 @@
    - les Réglages : synchronisation Google Drive et mises à jour ;
    - la synchronisation elle-même (fusion : app/merge.js). */
 /* global db:writable, state, settings, form, sheetKind, persist, render, toast, uid, hash, $, $$, view, ICON, mmss,
-   playSVG, waveSVG, findNote, setSheet, openSheet, currentTheme, NBHost, NBMerge, playing:writable */
+   playSVG, waveSVG, findNote, setSheet, openSheet, currentTheme, NBHost, NBMerge, playing:writable,
+   closeSheet, closePanel, refreshForm, drawer, openDrawer, ARC, closeArc, INL, endInline, LS, updateLS,
+   nbPop, nbPopClose, nbArrange:writable, nbRerender */
 
 /* ---------- un livre neuf ---------- */
 /* « + Nouveau livre » : le livre est créé tout de suite et sa page s'ouvre, le titre prêt à écrire. */
@@ -260,10 +262,19 @@ setInterval(() => { if (document.visibilityState === 'visible') NBSync.run(); },
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') NBSync.schedule(1000); });
 
 /* ---------- Android : le bouton Retour, et la couleur de la barre du haut selon le thème ---------- */
-/* renvoie vrai si quelque chose a été refermé ; sinon Android quitte l'app */
+/* renvoie vrai si quelque chose a été refermé ; sinon Android quitte l'app.
+   D'abord ce qui flotte (pop-up, arc du +), puis ce qu'on est en train de faire (note modifiée sur place, panneau du
+   formulaire, fenêtre, menu, modes autocollants et « arranger »), enfin on revient en arrière.
+   Les noms nbPop, nbArrange… viennent de fichiers chargés après celui-ci : on les regarde au moment de l'appui. */
 window.nbBack = function () {
+  if (typeof nbPop !== 'undefined' && nbPop) { nbPopClose(); return true; }
+  if (ARC.open) { closeArc(); return true; }
+  if (INL.id) { endInline(); return true; }
+  if (sheetKind === 'form' && form.panel) { closePanel(); refreshForm(); return true; }
   if (sheetKind) { closeSheet(); return true; }
   if (drawer.classList.contains('open')) { openDrawer(false); return true; }
+  if (LS.mode) { LS.mode = false; LS.pop = false; LS.sel = null; updateLS(); return true; }
+  if (typeof nbArrange !== 'undefined' && nbArrange) { nbArrange = false; nbRerender(); return true; }
   /* l'Atelier d'un chapitre ramène au chapitre ; un chapitre, à celui qui le contient (ou au livre) */
   if (state.view === 'tags' && state.nbAtChap && nodeById(state.nbAtChap)) { nbGoChap(state.nbAtChap); return true; }
   if (state.view === 'chap') { const c = nodeById(state.chap); if (c && c.parentId) { nbGoChap(c.parentId); return true; } }

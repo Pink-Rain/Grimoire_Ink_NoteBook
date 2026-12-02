@@ -2,12 +2,12 @@
  * Ink Notebook sur Android : l'app (dossier web/, fabriqué depuis la maquette) dans une WebView.
  * Ce fichier s'occupe de ce que la page ne sait pas faire seule : enregistrer dans les fichiers de l'app
  * (src/android/storage.ts), la connexion Google (src/android/google.ts), les mises à jour
- * (src/platform/updates.ts), le bouton Retour, et l'enregistrement quand l'app passe en arrière-plan.
+ * (src/platform/updates.ts), le bouton Retour, le clavier, et l'enregistrement quand l'app passe en arrière-plan.
  * Le pont côté page : src/android/bridge.ts et app/host.js. Sur PC, la page est servie par Electron (desktop/).
  */
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Linking, StyleSheet, useColorScheme } from 'react-native';
+import { AppState, BackHandler, Keyboard, Linking, StyleSheet, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
@@ -66,13 +66,27 @@ export default function App() {
   }, [inject]);
 
   // le bouton Retour : la page ferme ce qui est ouvert, sinon on quitte
+  // (window.nbBack et pas nbBack tout court : un autre nom global pourrait le cacher, comme en 0.6.0-0.6.1)
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      inject(`if (!(window.nbBack && nbBack())) NBAndroid.call('exit')`);
+      inject(`if (!(window.nbBack && window.nbBack())) NBAndroid.call('exit')`);
       return true;
     });
     return () => sub.remove();
   }, [inject]);
+
+  // le clavier : l'app est « bord à bord » (Android 15+), le clavier se pose donc par-dessus la page sans la rétrécir.
+  // On réserve sa hauteur en bas : la page rétrécit, et ce qu'on écrit reste au-dessus du clavier (voir app/telephone.js).
+  // React Native donne la hauteur au-dessus de la barre de navigation, que SafeAreaView laisse déjà libre.
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setKeyboard(Math.max(0, Math.round(e.endCoordinates.height))));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const ops: Ops = {
     load: () => store.load(),
@@ -120,34 +134,36 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={[styles.root, { backgroundColor: chrome.bg }]} edges={['top', 'bottom', 'left', 'right']}>
         <StatusBar style={chrome.dark ? 'light' : 'dark'} />
-        <WebView
-          ref={web as never}
-          key={start.uri}
-          source={{ uri: start.uri }}
-          style={{ backgroundColor: chrome.bg }}
-          originWhitelist={['*']}
-          injectedJavaScriptBeforeContentLoaded={bridgeScript(start.version)}
-          onMessage={onMessage}
-          onLoadEnd={() => inject(`window.NBAndroid && NBAndroid._event('update', ${JSON.stringify(update)})`)}
-          javaScriptEnabled
-          domStorageEnabled
-          allowFileAccess
-          allowFileAccessFromFileURLs
-          allowUniversalAccessFromFileURLs
-          mediaPlaybackRequiresUserAction={false}
-          mediaCapturePermissionGrantType="grant"
-          allowsInlineMediaPlayback
-          setSupportMultipleWindows={false}
-          overScrollMode="never"
-          textZoom={100}
-          onShouldStartLoadWithRequest={(req: ShouldStartLoadRequest) => {
-            // la page de l'app (et les intégrations dans les notes) restent ici ; un lien vers un site s'ouvre dans le navigateur
-            if (req.url.startsWith('file://') || req.url.startsWith('about:') || req.url.startsWith('data:') || req.url.startsWith('blob:')) return true;
-            if (req.isTopFrame === false) return true;
-            Linking.openURL(req.url).catch(() => {});
-            return false;
-          }}
-        />
+        <View style={[styles.root, { paddingBottom: keyboard }]}>
+          <WebView
+            ref={web as never}
+            key={start.uri}
+            source={{ uri: start.uri }}
+            style={{ backgroundColor: chrome.bg }}
+            originWhitelist={['*']}
+            injectedJavaScriptBeforeContentLoaded={bridgeScript(start.version)}
+            onMessage={onMessage}
+            onLoadEnd={() => inject(`window.NBAndroid && NBAndroid._event('update', ${JSON.stringify(update)})`)}
+            javaScriptEnabled
+            domStorageEnabled
+            allowFileAccess
+            allowFileAccessFromFileURLs
+            allowUniversalAccessFromFileURLs
+            mediaPlaybackRequiresUserAction={false}
+            mediaCapturePermissionGrantType="grant"
+            allowsInlineMediaPlayback
+            setSupportMultipleWindows={false}
+            overScrollMode="never"
+            textZoom={100}
+            onShouldStartLoadWithRequest={(req: ShouldStartLoadRequest) => {
+              // la page de l'app (et les intégrations dans les notes) restent ici ; un lien vers un site s'ouvre dans le navigateur
+              if (req.url.startsWith('file://') || req.url.startsWith('about:') || req.url.startsWith('data:') || req.url.startsWith('blob:')) return true;
+              if (req.isTopFrame === false) return true;
+              Linking.openURL(req.url).catch(() => {});
+              return false;
+            }}
+          />
+        </View>
       </SafeAreaView>
     </SafeAreaProvider>
   );
