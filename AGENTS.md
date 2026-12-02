@@ -57,13 +57,22 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
 - `modules.js` : Aujourd'hui, pioche (`note.pioche`), micro-saison, Ce qui a bougé, filtre, matin/soir (`m.soir`, `m.soirH`),
   modules proposés (`db.gardeNon`), style (`m.style`), taille (`m.taille`), résumé (`m.resume`).
 - `types.js` : le type Observation (`{ t: 'observe', a, av, b }`), l'objectif par semaine du Suivi d'habitudes (`b.obj`).
+- `gestes.js` (0.6.2) : les gestes sur une note. Clic = agir (plus de pop-up au simple clic sur une étiquette) ;
+  double-clic / double toucher (`nbDouble`, détection maison au téléphone) = modification sur place (`startInline`), le
+  curseur là où l'on a touché (`nbCaretAt`) ; sur une étiquette : texte/nombre modifiés à leur place (`nbTagInPlace`, `.nbtv`),
+  les autres sortes dans `nbTagEditHTML(n, i)` (une seule étiquette), un lien dans le menu ; le verso d'une note retournée se
+  modifie sur place (faces échangées, `persist` remet le recto à sa place). Clic droit / appui long (retouche du port) = menu de
+  la note `nbCtxOpen` : c'est le formulaire (`form.ctx`, `formHTML` remplacé par `nbCtxHTML`) en trois rubriques — Style
+  (presets, fond, contour, autocollants), Étiquettes, Paramètres (réglages + largeur, rangement) — puis « Ouvrir en grand »
+  (le formulaire) et la corbeille ; PC : au pointeur, téléphone : feuille du bas ; bouton ⋯ pendant la modification.
+  Créer une note passe toujours par le formulaire (bouton +).
 - `telephone.js` (0.6.2, chargé en dernier) : le clavier du téléphone. L'app Android est « bord à bord » (Android 15+) : le
   clavier se pose par-dessus la WebView ; `src/App.tsx` réserve sa hauteur en bas (événements `keyboardDidShow/Hide`), la page
   rétrécit. Ici : pas de redessin du formulaire quand seule la hauteur change pendant qu'on écrit (`nbKbResize`, retouche du
   port), champ ou curseur ramené en vue (`nbRevealFocus`), pop-up replacé (`nbPopPlace`, organiser.js, toujours dans l'écran),
   bouton + retiré pendant qu'on écrit (`#app.nbecrit`) ; messages (toasts) lisibles en entier.
-- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js, types.js
-  et telephone.js. `fonts/` : les polices, sans internet.
+- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js, types.js,
+  gestes.js et telephone.js. `fonts/` : les polices, sans internet.
 - **Noms globaux** : tous les fichiers partagent les mêmes noms (`const`/`function` au niveau du fichier). Ne jamais réutiliser
   un nom de `window.…` : en 0.6.0, `const nbBack` (regard.js) a caché `window.nbBack` et le bouton Retour d'Android ne
   faisait plus rien (devenu `nbRevenue`). `window.nbBack` (ext.js) ferme dans l'ordre : pop-up, arc du +, édition sur

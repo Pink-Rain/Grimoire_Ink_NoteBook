@@ -169,6 +169,13 @@ const PATCHES = [
   ['quitter un champ d’une fenêtre sans étiquette en cours ne fait pas d’erreur',
     "function curTag() { const ui = form.tagUI; return ui.mode === 'edit'",
     "function curTag() { const ui = form.tagUI || {}; return ui.mode === 'edit'"],
+  /* 0.6.2 : les gestes sur une note (gestes.js) */
+  ['au téléphone, l’appui long sur une note ouvre son menu (Style, Étiquettes, Paramètres) ; on la modifie au double toucher',
+    "} else if (DRAG.touch && DRAG.lifted) { el.classList.remove('lift'); DRAG.sup = true; startInline(el.dataset.id); }",
+    "} else if (DRAG.touch && DRAG.lifted) { el.classList.remove('lift'); DRAG.sup = true; nbCtxOpen(el.dataset.id, DRAG.x0, DRAG.y0); }"],
+  ['pendant la modification sur place, le formulaire s’appelle « Ouvrir en grand » (comme dans le menu de la note)',
+    '<button class="inlopen" data-inlopen="${note.id}">Ouvrir le formulaire</button>',
+    '<button class="inlopen" data-inlopen="${note.id}">Ouvrir en grand</button>'],
 ];
 
 /* ---------- la page ---------- */
@@ -227,7 +234,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'telephone.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'gestes.js', 'telephone.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

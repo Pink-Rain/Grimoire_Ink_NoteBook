@@ -3,6 +3,8 @@
     "version": "0.6.2",
     "date": "2026-12-02",
     "changes": [
+      "Une nouvelle façon de toucher une note. Un clic (un toucher) agit sur ce qui se touche : cocher, compter, ouvrir un lien. Un double-clic (un double toucher au téléphone) rend tous ses textes modifiables sur place, étiquettes comprises : on modifie une étiquette là où elle est écrite, un choix ou une date dans un petit pop-up pour elle seule. Le verso d’une note retournée se modifie aussi sur place.",
+      "Le clic droit (l’appui long au téléphone) ouvre le menu de la note : Style (presets, fond, contour, autocollants), Étiquettes, Paramètres (réglages, largeur dans la grille, rangement), puis « Ouvrir en grand » et « Mettre à la corbeille ». Ce qu’on y règle se voit tout de suite sur la note. Pendant qu’on modifie une note, le bouton ⋯ l’ouvre aussi. Pour déplacer une note, appui long puis on glisse, comme avant ; créer une note passe toujours par le bouton +.",
       "Téléphone : le clavier ne cache plus ce qu’on écrit. L’app se range au-dessus du clavier, dans les notes, le formulaire, la recherche, les étiquettes, l’Atelier, les tableaux de bord et les pop-ups ; un long texte reste visible ligne après ligne. (Sur Android, cette version demande d’installer la nouvelle app une fois.)",
       "Le bouton Retour d’Android marche de nouveau (il ne faisait plus rien depuis la 0.6.0). Il ferme d’abord ce qui est ouvert : un pop-up, l’arc du +, une note modifiée sur place, un panneau du formulaire, une fenêtre, le menu, le mode autocollants ou « arranger » ; puis il revient en arrière.",
       "Téléphone : le bouton + se retire pendant qu’on écrit (il cachait la fin des lignes).",

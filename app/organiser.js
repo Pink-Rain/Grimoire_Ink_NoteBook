@@ -58,9 +58,14 @@ document.addEventListener('pointerdown', e => { if (nbPop && !nbPop.el.contains(
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && nbPop) { nbPopClose(); e.stopPropagation(); } }, true);
 
 /* ============ les étiquettes, réglées depuis la note ============ */
+/* Depuis la 0.6.2 (gestes.js) : un double-clic (double toucher) sur une étiquette la modifie à sa place ; un texte ou un
+   nombre s'écrit directement, les autres sortes ouvrent ce petit pop-up pour CETTE étiquette seulement (only). Un simple
+   clic sur une étiquette ne fait plus rien (sauf la case, qui se coche). La liste de toutes les étiquettes sert encore aux
+   cellules de la forme Tableau d'une page (nbPop.cell). */
 const NB_TAGZONE = '.tg-haut, .tg-bas, .tg-epingle, .tg-dessous, .tg-grappe';
-function nbTagEditHTML(n) {
+function nbTagEditHTML(n, only) {
   const rows = (n.tagv || []).map((tg, i) => {
+    if (only != null && i !== only) return '';
     const t = tg.t && typeById(tg.t); if (!t) return '';
     const v = tg.v, o = t.opts || {};
     let ed = '';
@@ -73,21 +78,22 @@ function nbTagEditHTML(n) {
     else if (t.kind === 'date') {
       const d = v || {}, m = o.mode || 'date', inp = (f, type) => `<input data-nbtdate="${i}:${f}" type="${type}" value="${esc(d[f] || '')}">`;
       ed = `<div class="nbdates">${m === 'heure' ? inp('t', 'time') : m === 'dateheure' ? inp('d', 'date') + inp('t', 'time') : m === 'jours' ? inp('d', 'date') + ' → ' + inp('d2', 'date') : m === 'heures' ? inp('d', 'date') + inp('t', 'time') + ' → ' + inp('t2', 'time') : inp('d', 'date')}</div>`;
-    } else ed = `<p class="hint">${esc(fmtValue(t, v, n) || '—')} · à régler dans le formulaire</p>`;
+    } else ed = `<p class="hint">${esc(fmtValue(t, v, n) || '—')} · à régler par le menu de la note (clic droit, appui long) › Étiquettes</p>`;
     return `<div class="nbtrow"><span class="k2">${esc(t.name)}</span>${ed}</div>`;
   }).join('');
+  if (only != null) return rows;
   return `<span class="k">Étiquettes</span>${rows || '<p class="hint">Pas d’étiquette sur cette note.</p>'}`;
 }
-function nbTagSave(n) { touch(n); persist(); const y = view.scrollTop; render(); view.scrollTop = y; if (nbPop) { const a = $(`#view article.note[data-id="${n.id}"]`) || (nbPop.cell && $(`#view [data-nbcell="${nbPop.cell}"]`)); if (a) nbPop.anchor = a; nbPopFill(nbTagEditHTML(n)); } }
-document.addEventListener('click', e => {
-  if (e.target.closest('.tref') || e.target.closest('#sheet')) return;
-  const zone = e.target.closest(NB_TAGZONE), art = zone && zone.closest('#view article.note');
-  if (!art) return;
-  const n = db.notes.find(x => x.id === art.dataset.id); if (!n || !(n.tagv || []).some(tg => tg.t && typeById(tg.t))) return;
-  e.stopPropagation(); e.preventDefault();
-  nbPopOpen(art, nbTagEditHTML(n));
-  nbPop.note = n;
-}, true);
+/* après un changement : la note est redessinée (à sa place, ou en cours de modification), le pop-up suit son étiquette */
+function nbTagSave(n) {
+  touch(n); persist();
+  if (typeof INL !== 'undefined' && INL.id === n.id) reInline(n.id); else { const y = view.scrollTop; render(); view.scrollTop = y; }
+  if (!nbPop) return;
+  const art = $(`#view article.note[data-id="${n.id}"]`);
+  const a = (nbPop.only != null && art && typeof nbTagElOf === 'function' && nbTagElOf(art, n, nbPop.only)) || art || (nbPop.cell && $(`#view [data-nbcell="${nbPop.cell}"]`));
+  if (a) nbPop.anchor = a;
+  nbPopFill(nbTagEditHTML(n, nbPop.only));
+}
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.note || !nbPop.el.contains(e.target)) return;
   const n = nbPop.note, b = e.target.closest('button'); if (!b) return;
