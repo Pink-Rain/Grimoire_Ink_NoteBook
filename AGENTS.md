@@ -90,6 +90,9 @@ Les plateformes :
 ## Fabrication et publication (`.github/workflows/build.yml`)
 
 - Se lance sur `main`, sur une branche `claude/...` si le message du commit contient `[build]`, ou à la main.
+  Depuis une session Claude dans le cloud (0.6.2), l'envoi sur `main` n'a déclenché aucune fabrication : la lancer à la main
+  (`gh api -X POST repos/Pink-Rain/Grimoire_Ink_NoteBook/actions/workflows/build.yml/dispatches -f ref=main`), puis vérifier
+  `releases/latest/download/web-update.json`.
 - `check` : `tsc` + `vitest`. `windows` : `expo export -p web` → electron-builder (NSIS) + `scripts/pack-web.mjs`.
   `android` : `expo prebuild` → `gradlew assembleRelease`, signé avec la clé de Note Book.
 - Publication dans Releases, étiquette `v<version>` ; sur une branche, en « préversion » (ignorée par les apps).
