@@ -38,10 +38,14 @@
   };
   /* le menu d'un livre ne montre pas les pages et chapitres « au repos » (Réglages de la page, Atelier › Sommaire) */
   window.nbMenuKids = function (kids) { return kids.filter(function (x) { return x.etat !== 'repos'; }); };
+  /* une adresse neuve à chaque chargement (PC, 0.7.2) : après « Recharger » (mise à jour légère), Chromium reprenait
+     notebook.js, sortes.js… de sa mémoire — mêmes adresses, app://notebook/… — sans même les redemander, et l'app restait
+     l'ancienne jusqu'au redémarrage. Pas sur Android (file://) : chaque version y a déjà son propre dossier. */
+  var BUST = location.protocol === 'file:' ? '' : '?r=' + Date.now().toString(36);
   function load(src) {
     return new Promise(function (res, rej) {
       var s = document.createElement('script');
-      s.src = src; s.async = false; s.onload = res; s.onerror = function () { rej(new Error('Chargement impossible : ' + src)); };
+      s.src = src + BUST; s.async = false; s.onload = res; s.onerror = function () { rej(new Error('Chargement impossible : ' + src)); };
       document.body.appendChild(s);
     });
   }

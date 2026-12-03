@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.2",
+    "date": "2026-12-03",
+    "changes": [
+      "PC : « Recharger », après une mise à jour, ouvre vraiment la nouvelle version (avant, l’app gardait l’ancienne jusqu’à ce qu’on la ferme et la rouvre)."
+    ]
+  },
+  {
     "version": "0.7.1",
     "date": "2026-12-03",
     "changes": [

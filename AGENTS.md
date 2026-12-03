@@ -112,6 +112,10 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   - `stripH` décode les entités HTML.
   - Pas de + dans les onglets ni dans les intercalaires : le + du bas donne la valeur de l'onglet ouvert
     (`nbTabGives`, `pages.js`).
+- **0.7.2** : « Recharger » (mise à jour légère PC) gardait l'ancienne version : après `reloadIgnoringCache`, Chromium reprend de sa
+  mémoire les scripts ajoutés par boot.js (mêmes adresses `app://notebook/…`), sans les redemander — ni `clearCache` ni
+  `Cache-Control: no-store` n'y font rien (essayé dans Electron 45). `boot.js` les charge donc avec `?r=<instant>` (sauf en
+  file://, Android, où chaque version a son dossier). Les scripts écrits dans index.html, eux, sont bien redemandés.
 - `boot.js` : attend les données, puis charge, dans l'ordre : notebook.js, habit.js, sortes.js, ext.js, organiser.js, regard.js,
   formes.js, pages.js, modules.js, types.js, gestes.js, atelier.js, reglages.js, tableau.js, note.js, autres.js et telephone.js.
   Quand tout est chargé : `window.NB_READY = true`. `?demo` ouvre avec les livres d'exemple de la maquette (`NB_DEMO`, pour les
