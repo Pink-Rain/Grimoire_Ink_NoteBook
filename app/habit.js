@@ -32,6 +32,8 @@ function nbIShow(btn) {
   nbIBulle.style.left = '0px'; nbIBulle.style.top = '0px';
   const w = nbIBulle.offsetWidth, h = nbIBulle.offsetHeight;
   let x = r.left + r.width / 2 - w / 2, y = r.bottom + 8;
+  /* le ⓘ d'un titre : la bulle sous le titre entier, alignée à gauche (P-D0), sans couvrir les lettres */
+  const t1 = btn.closest('h1, h2'); if (t1) { const rt = t1.getBoundingClientRect(); y = rt.bottom + 6; x = rt.left; }
   x = Math.max(10, Math.min(x, W - w - 10));
   if (y + h > H - 10) y = r.top - h - 8;
   nbIBulle.style.left = x + 'px'; nbIBulle.style.top = Math.max(10, y) + 'px';

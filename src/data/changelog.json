@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-03",
+    "changes": [
+      "Un habit plus calme partout : moins de mots, plus de petits dessins à l’encre. Les phrases qui expliquent un écran sont parties ; quand un choix demande une explication, un petit ⓘ la donne au survol (au toucher sur le téléphone). Les réglages oui / non sont des cases à cocher, les listes de choix de vrais menus déroulants, les onglets sont dessinés.",
+      "Atelier › Étiquettes : la grille est rangée par familles (Choisir, Compter, Dater, Écrire et relier) et une étiquette ouverte tient sur une ligne. Choix et Échelle ne font plus qu’une sorte, « Choix » : plusieurs valeurs, en niveaux, avec des nombres (pour les moyennes et les sommes), et des nuances « plus précis » sous chaque choix. Note et Nombre ne font plus qu’une : un Nombre se dessine en chiffre, barre, anneau, crans, fiole, bâtons, curseur ou icônes (point, goutte, plume, étoile, lune, feuille, sceau, flamme, coquillage). Date devient « Moment » : un événement, un emploi du temps (chaque lundi, un jeudi sur deux…) qu’une période de vacances peut mettre en pause, ou une période. Les étiquettes et les réglages déjà là sont repris tels quels.",
+      "Une nouvelle étiquette (et un nouveau style) existe dès qu’elle a un nom : plus de bouton « créer » à ne pas oublier.",
+      "Atelier › Sommaire : il sert à modifier, plus à se déplacer. Au bout de chaque ligne, le nombre de notes, une roue pour tous les réglages de la page, et la corbeille ; on ajoute une page ou un sous-chapitre juste à l’endroit où il va naître, on renomme en touchant le nom.",
+      "Réglages de la page : une seule fenêtre en quatre onglets, Règle · Visuel · Notes · Page, ouverte depuis la page ou depuis le sommaire. Plus d’entonnoir : la phrase de la règle est dans le ⓘ à côté du titre. Les conditions se posent en petites étiquettes, avec un pop-up léger.",
+      "L’ordre des notes d’une page est enfin juste quand une note se montre sur plusieurs pages (miroir, « aussi », reflet) : chaque page garde la place de chaque note qu’elle montre, et glisser une note ne change que la page où on la glisse.",
+      "Tableau de bord : les réglages d’un module en deux onglets, Réglages · Visuel, avec seulement ce qui le concerne ; « + module » se cherche et explique chaque module ; « Taille des notes » gagne « Grande » ; le nom d’un module se renomme en le touchant.",
+      "La note : un petit menu (clic droit, appui long) qui commence par une recherche d’étiquettes. On tape une date (« 12 mars », « demain »), un nombre, un mot, le nom d’une page : l’étiquette qui va avec se propose, et un toucher la pose. Rien ne correspond ? Elle se crée d’un toucher. La même recherche est dans la note ouverte en grand et dans « Où le ranger ? ». Au double-clic, les autocollants se glissent où l’on veut, les étoiles se touchent, une date s’écrit en mots.",
+      "Chercher trouve tout : le texte, le type de note, les étiquettes et leurs valeurs (un choix, une nuance, un nombre, une date), le nom des pages et des chapitres, et montre ce qui a été trouvé.",
+      "Le menu de la bibliothèque est un simple sommaire des livres ; Notes griffonnées n’est plus un faux livre mais une seule page ; Pages volantes, Corbeille et les Réglages de l’app (curseurs à crans pour la vitesse et l’espacement) prennent le nouvel habit."
+    ]
+  },
+  {
     "version": "0.6.2",
     "date": "2026-12-02",
     "changes": [

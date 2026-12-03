@@ -71,8 +71,37 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   rétrécit. Ici : pas de redessin du formulaire quand seule la hauteur change pendant qu'on écrit (`nbKbResize`, retouche du
   port), champ ou curseur ramené en vue (`nbRevealFocus`), pop-up replacé (`nbPopPlace`, organiser.js, toujours dans l'écran),
   bouton + retiré pendant qu'on écrit (`#app.nbecrit`) ; messages (toasts) lisibles en entier.
-- `boot.js` : attend les données, puis charge notebook.js, ext.js, organiser.js, regard.js, formes.js, pages.js, modules.js, types.js,
-  gestes.js et telephone.js. `fonts/` : les polices, sans internet.
+- **0.7.0 : le nouvel habit** (maquette « planches » et cahiers A–H ; moins de mots, des dessins ; une phrase qui explique va dans un ⓘ) :
+  - `habit.js` : les pièces communes. `nbI` (le ⓘ, bulle `#nbibulle`) ; `nbSel` (menu déroulant) ; `nbChk` (case à cocher) ;
+    `nbTabs` (onglets dessinés) ; `nbThumbs` (vignettes fond / contour) ; `nbNotch` (curseur à crans) ; `nbChipsHTML` ;
+    `nbFindHTML` (chercher une page / une note) ; `nbWinHTML` ; les icônes `NB_ICONES` / `nbIconSVG` ; les formes de Nombre
+    `nbNumFormSVG` ; `nbVisSVG`, `nbGearSVG`.
+  - `sortes.js` : le modèle des étiquettes.
+    - **Choix** : kind 'choix', ou 'multi' = « plusieurs valeurs » ; `opts.niveaux`, `opts.nombres` ; valeurs `{ id, label, num, precis }`.
+      Sur la note : `tg.v`, et `tg.p` pour les nuances « plus précis ».
+    - **Nombre** : `opts { unit, min, max, forme, icone }`.
+    - **Moment** (kind 'date') : `opts { genre: evenement|emploi|periode, heure, plage, pauses }`.
+      Valeur d'un emploi du temps : `{ r, j, d, t, t2 }`.
+    - Échelle et Note n'existent plus : `nbMigrateSortes` les convertit au chargement et après chaque synchro. La migration est
+      idempotente et donne des identifiants fixes.
+    - `numOf` / `emptyValue` sont devenus `let` (retouches du port) et sont remplacés ici.
+    - La recherche d'étiquettes : `nbTagSearch`, `nbTagApply`, `nbTagCreate`, `nbPropsHTML`.
+    - Les éditeurs de valeur : `nbMomentEditHTML`, `nbNombreEditHTML`, `nbChoixEditHTML`.
+  - `atelier.js` (A–C) : Atelier › Étiquettes par familles, tuile ouverte sur une ligne ; une nouvelle étiquette ou un nouveau style
+    existe dès qu'il a un nom ; Types en mosaïque ; Styles. Le sommaire éditable (`nbTocEdit`, organiser.js) a, au bout de chaque
+    ligne, le nombre de notes, la roue `data-nbtocset` (→ `nbPageSetOpen`) et ✕.
+  - `reglages.js` (D–E) : la fenêtre « Réglages de la page » `nbPageSetOpen(ancre, nœud, 'regle'|'vue'|'notes'|'page')` ; un chapitre
+    a l'onglet « Chapitre ». Plus d'entonnoir : la phrase de la règle est dans un ⓘ à côté du titre (`.nbh1i`).
+    Ordre propre à chaque page : `note.places = { idPage: place }`.
+  - `tableau.js` (F) : les réglages d'un module (Réglages · Visuel) ; « + module » avec recherche ; `m.nom` (renommer) ;
+    `m.taille = 'grande'`.
+  - `note.js` (G) : le petit menu de la note (recherche d'étiquettes en tête), les onglets de Style et de Paramètres, la note en grand.
+  - `autres.js` (H) : Réglages de l'app, Chercher partout, le menu de la bibliothèque, Notes griffonnées (une seule page),
+    Pages volantes, Corbeille, « Où le ranger ? ».
+- `boot.js` : attend les données, puis charge, dans l'ordre : notebook.js, habit.js, sortes.js, ext.js, organiser.js, regard.js,
+  formes.js, pages.js, modules.js, types.js, gestes.js, atelier.js, reglages.js, tableau.js, note.js, autres.js et telephone.js.
+  Quand tout est chargé : `window.NB_READY = true`. `?demo` ouvre avec les livres d'exemple de la maquette (`NB_DEMO`, pour les
+  essais). `NB_OUT=<dossier> node scripts/port-maquette.mjs` fabrique ailleurs que dans `web/`. `fonts/` : les polices, sans internet.
 - **Noms globaux** : tous les fichiers partagent les mêmes noms (`const`/`function` au niveau du fichier). Ne jamais réutiliser
   un nom de `window.…` : en 0.6.0, `const nbBack` (regard.js) a caché `window.nbBack` et le bouton Retour d'Android ne
   faisait plus rien (devenu `nbRevenue`). `window.nbBack` (ext.js) ferme dans l'ordre : pop-up, arc du +, édition sur
