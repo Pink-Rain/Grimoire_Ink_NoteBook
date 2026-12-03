@@ -189,4 +189,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-reglages">
 .nbpgwin .nbapercu p { margin: 0; font-style: italic; }
 .nbpgwin .nbfind .nbfindres { max-height: none; }
 #app.phone .pop.nbpop.nbpgwin { width: calc(100% - 24px); }
+/* le pop-up léger d'une condition (P-D3, P-D4, P-D8) : 270 px, le menu « Quoi » sur toute la largeur */
+.nbsub { width: min(270px, calc(100vw - 16px)); padding: 10px 12px 12px; gap: 9px; }
+.nbsub .nbcquoi .nbsel { display: flex; }
+.nbsub .nbcquoi .nbselb { flex: 1; padding: 3px 8px; }
 </style>`);

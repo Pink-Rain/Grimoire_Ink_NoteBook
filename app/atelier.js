@@ -644,7 +644,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbataccx:hover { opacity: .9; }
 .nbatlivre { font-size: 13.5px; opacity: .6; }
 .nbatlivre:hover { opacity: 1; }
-.nbat .attabs.nbattabs { margin: 26px auto 0; gap: 4px 22px; flex-wrap: wrap; }
+.nbat .attabs.nbattabs { margin: 30px auto 0; gap: 4px 22px; flex-wrap: wrap; }
 .nbattab { display: inline-flex; align-items: center; gap: 5px; }
 .nbattabs button[data-attab] { font-size: 19px; opacity: .5; }
 .nbattabs button[data-attab][aria-current="true"] { opacity: 1; text-underline-offset: 4px; }
