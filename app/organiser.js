@@ -179,7 +179,7 @@ function nbTocEdit(b, root) {
   const row = (x, d, num, first) => {
     const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = isPg && nbRuleText(x), n = isPg ? notesOf(x.id).length : nn(x.id);
     const adds = isPg ? '' : `<span class="nbtocadds"><button type="button" data-nbtocadd="${x.id}:page">+ page</button><button type="button" data-nbtocadd="${x.id}:chapter">+ sous-chapitre</button></span>`;
-    const line = `<div class="nbrow nbtoc ed ${isPg ? 'pg' : 'ch'}${!isPg && d === 0 && !first ? ' top' : ''}${x.etat ? ' nbetat-' + x.etat : ''}" data-nd="${x.id}" style="--d:${d}">
+    const line = `<div class="nbrow nbtoc ed ${isPg ? 'pg' : 'ch'}${!isPg && d === 0 && !first ? ' nbtoctop' : ''}${x.etat ? ' nbetat-' + x.etat : ''}" data-nd="${x.id}" style="--d:${d}">
         <span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>${num ? `<span class="num">${num}.</span>` : ''}<span class="t" data-nbname="${x.id}">${name}</span>${rule ? nbI(rule, 'nbtocrule') : ''}${adds}<span class="lead"></span><span class="n">${n || ''}</span><button type="button" class="nbtocset" data-nbtocset="${x.id}" aria-label="Réglages de « ${name} »" title="Réglages">${nbGearSVG(hash(x.id) % 20 + 3)}</button><button type="button" class="nbtocdel" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="mettre à la corbeille">${x0}</button></div>`;
     if (isPg) return line;
     return `<div class="nbtocg">${line}${children(b.id, x.id).map(k => row(k, d + 1, '')).join('')}${nbTocNew && nbTocNew.parent === x.id ? field(x.id, nbTocNew.kind, d + 1) : ''}</div>`;
@@ -780,15 +780,15 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 
 /* ============ Atelier › Sommaire (0.7.0) : l'allure ============ */
 document.head.insertAdjacentHTML('beforeend', `<style id="nb-sommaire">
-.nbtocs.ed { display: flex; flex-direction: column; width: min(600px, 100%); margin: 0 auto; padding-left: 26px; box-sizing: border-box; }
+.nbtocs.ed { display: flex; flex-direction: column; width: min(600px, 100%); margin: 0 auto; padding-left: 0; box-sizing: border-box; }
 .nbtocs.ed .nbtocg { display: flex; flex-direction: column; gap: 0; margin: 0; }
-.nbtocs.ed .nbrow { flex-wrap: nowrap; gap: 0; align-items: baseline; padding: 4px 0 4px calc(var(--d) * 18px); border-radius: 5px; }
-.nbtocs.ed .nbrow.top { margin-top: 12px; }
+.nbtocs.ed .nbrow { flex-wrap: nowrap; gap: 0; align-items: baseline; padding: 3px 0 3px calc(var(--d) * 18px); border-radius: 5px; }
+.nbtocs.ed .nbrow.nbtoctop { margin-top: 12px; }
 .nbtocs.ed .nbrow .num { position: absolute; left: -26px; font-family: var(--f-mono); font-size: 10.5px; opacity: .45; margin: 0; transition: opacity .15s; }
 .nbtocs.ed .nbrow .t { font-family: var(--f-text); font-style: italic; font-size: 16px; opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; flex: 0 1 auto; cursor: text; }
 .nbtocs.ed .nbrow.pg .t:hover { text-decoration: none; }
 .nbtocs.ed .nbrow.ch .t { font-family: var(--f-title); font-style: normal; font-size: 18px; }
-.nbtocs.ed .nbrow.ch.top .t, .nbtocs.ed > .nbtocg:first-child > .nbrow.ch .t, .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 21px; }
+.nbtocs.ed .nbrow.ch.nbtoctop .t, .nbtocs.ed > .nbtocg:first-child > .nbrow.ch .t, .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 21px; }
 .nbtocs.ed .nbrow .t[contenteditable="true"] { overflow: visible; text-overflow: clip; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .nbtocs.ed .nbgrip { left: calc(var(--d) * 18px - 18px); top: 6px; opacity: 0; font-size: 11px; }
 .nbtocs.ed .nbrow:hover .nbgrip { opacity: .45; }
@@ -818,12 +818,12 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-sommaire">
 .nbtocs.ed .nbrow.nbend.nbtocend { display: flex; gap: 18px; padding: 3px 0 5px; font-family: var(--f-text); font-style: italic; font-size: 14.5px; }
 .nbtocend button { opacity: .38; font: inherit; padding: 0; }
 .nbtocs.ed .nbghost, .nbghost.nbtoc { list-style: none; }
-#app.phone .nbtocs.ed { padding-left: 22px; }
+#app.phone .nbtocs.ed { padding: 0 13px 0 36px; }
 #app.phone .nbtocs.ed .nbrow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #app.phone .nbtocs.ed .nbrow .num { left: -22px; }
 #app.phone .nbtocs.ed .nbrow .t { font-size: 14.5px; }
 #app.phone .nbtocs.ed .nbrow.ch .t { font-size: 16px; }
-#app.phone .nbtocs.ed .nbrow.ch.top .t, #app.phone .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 19px; }
+#app.phone .nbtocs.ed .nbrow.ch.nbtoctop .t, #app.phone .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 19px; }
 #app.phone .nbtocadds { font-size: 11.5px; }
 #app.phone .nbtocadds button { margin-left: 8px; }
 #app.phone .nbtocs.ed .nbrow .lead { margin-left: 6px; }

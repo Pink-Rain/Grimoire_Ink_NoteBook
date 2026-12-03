@@ -9,7 +9,8 @@
      donc avec la synchro). Glisser ne change que l'ordre de la page où l'on glisse, et renumérote toute la page dans l'ordre vu.
      Une note qui commence à se montrer sur une page y arrive comme une nouvelle note, à la fin ou au début (« Les nouvelles notes »). */
 /* global db, state, persist, render, esc, $, $$, view, hash, nodeById, notesOf, touch, nbI, nbSel, nbInfoSVG, nbPop, nbPageNotes,
-   nbRuleText, nbWaiting, nbSortNotes, nbSortPage, nbNewNote, nbRehome, applyDest, renderPage, DRAG, layoutMosaic, nbRerender */
+   nbRuleText, nbWaiting, nbSortNotes, nbSortPage, nbNewNote, nbRehome, applyDest, renderPage, DRAG, layoutMosaic, nbRerender,
+   nbPopPlace, nbSubPlace, app */
 
 /* ============ les petites pièces de la fenêtre ============ */
 /* un champ : le petit titre (avec son ⓘ si une phrase l'explique), puis ce qu'on règle */
@@ -36,6 +37,17 @@ function nbRgSelOf(a) {
   for (const at of a.attributes) if (at.name.startsWith('data-') && at.name !== 'data-ink' && at.name !== 'data-nbi') return `[${at.name}="${CSS.escape(at.value)}"]`;
   return null;
 }
+
+/* la fenêtre se pose sous ce qu'on a touché, son bord droit sous le bord droit de la roue ou du bouton (P-B7) */
+const nbRgPP = nbPopPlace;
+nbPopPlace = function () {
+  const r = nbRgPP.apply(this, arguments);
+  if (!nbPop || !nbPop.el.classList.contains('nbpgwin') || !nbPop.anchor || !nbPop.anchor.isConnected) return r;
+  const el = nbPop.el, A = app.getBoundingClientRect(), a = nbPop.anchor.getBoundingClientRect(), w = el.offsetWidth;
+  el.style.left = Math.max(12, Math.min(a.right - A.left + 18 - w, A.width - w - 12)) + 'px';
+  if (typeof nbSubPlace === 'function') nbSubPlace();
+  return r;
+};
 
 /* ============ sur la page : plus d'entonnoir ; le ⓘ de la règle à côté du titre ============ */
 const nbRgRP = renderPage;

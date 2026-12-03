@@ -464,7 +464,13 @@ function nbTagSearch(n, q, max = 12) {
   /* les plus posées sur la page passent en premier */
   const used = {}; nbTagPlaceNotes(n).forEach(x => (x.tagv || []).forEach(tg => { if (tg.t) used[tg.t] = (used[tg.t] || 0) + 1; }));
   types.sort((a, b) => (used[b.id] || 0) - (used[a.id] || 0));
-  const out = [], seen = new Set(), mine = new Set((n.tagv || []).map(tg => nbPropKey(tg.t, tg.v, tg.p)));
+  const out = [], seen = new Set(), mine = new Set((n.tagv || []).flatMap(tg => {
+    /* ce que la note porte déjà (un texte, les valeurs d'un Choix à plusieurs valeurs, les liens : un par un) */
+    const t = tg.t && typeById(tg.t);
+    if (t && t.kind === 'texte') return (tg.v || []).map(x => nbPropKey(tg.t, String(x), null));
+    if (t && (t.kind === 'multi' || t.kind === 'lien')) return (tg.v || []).map(x => nbPropKey(tg.t, x, null));
+    return [nbPropKey(tg.t, tg.v, tg.p)];
+  }));
   const push = pr => { if (seen.has(pr.key) || mine.has(pr.key)) return; seen.add(pr.key); out.push(pr); };
   const jour = nbParseJour(q), num = /^-?\d+([.,]\d+)?$/.test(String(q).trim()) ? +String(q).trim().replace(',', '.') : null;
   if (jour) types.filter(t => t.kind === 'date' && nbGenre(t) !== 'emploi').forEach(t => push(nbProp(t, { d: jour }, null, '')));

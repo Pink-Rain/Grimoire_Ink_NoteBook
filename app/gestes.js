@@ -5,9 +5,11 @@
      Sur une étiquette, on la modifie là où elle est : un texte ou un nombre s'écrit directement (nbTagInPlace) ; un choix,
      une note, une échelle, une case, une date ouvrent un petit pop-up pour cette étiquette seulement (nbTagEditHTML(n, i),
      organiser.js) ; un lien s'ouvre dans le menu › Étiquettes. Le verso d'une note retournée se modifie aussi sur place.
-   - Le clic droit (l'appui long au téléphone) : le menu de la note (nbCtxOpen), en trois rubriques — Style (presets, fond,
-     contour, autocollants), Étiquettes, Paramètres (réglages et largeur dans la grille, rangement) — puis « Ouvrir en grand »
-     (le formulaire, toujours là) et « Mettre à la corbeille ». Le menu est le formulaire de la note (form.ctx), dessiné
+   - Le clic droit (l'appui long au téléphone) : le menu de la note (nbCtxOpen) — depuis la 0.7.0, un petit menu de 240 px :
+     la recherche d'étiquettes et les étiquettes proposées (note.js), puis Étiquettes ›, Style › (Presets · Fond et contour ·
+     Autocollants, en onglets dessinés), Paramètres › (Réglages · Rangement), « Ouvrir en grand » (le formulaire, toujours là)
+     et « Mettre à la corbeille ». Un Nombre dessiné (Icônes…) se règle au toucher dans le pop-up ; pendant la modification
+     sur place, les autocollants se glissent sur la note. Le menu est le formulaire de la note (form.ctx), dessiné
      autrement (formHTML) : les panneaux et leurs réglages sont ceux du formulaire. Sur PC il s'ouvre au pointeur ; au
      téléphone, en feuille du bas. Pendant la modification sur place, le bouton ⋯ l'ouvre aussi.
    - Créer une note (bouton +) passe toujours par le formulaire. */
@@ -15,7 +17,7 @@
    fmtValue, refTitle, noteHTML, layoutMosaic, ro, rerenderKeepScroll, isPhone, ICON, destLabel, popHTML, closePanel,
    openForm:writable, formHTML:writable, refreshForm:writable, closeSheet:writable, openSheet:writable,
    startInline:writable, reInline:writable, endInline:writable, INL, FLIP, swapFace, ensureRecto, DRAG, ARC, closeArc,
-   nbPop, nbPopOpen, nbPopClose, nbTagEditHTML, nbAussiHTML, nbLocalSet, nbISO */
+   nbPop, nbPopOpen, nbPopClose, nbTagEditHTML, nbAussiHTML, nbLocalSet, nbISO, nbTabs, nbNoSearchHTML, nbNoPropsHTML, nbNoFondContourHTML */
 
 /* ============ les étiquettes d'une note, dans son dessin ============ */
 const NB_TAG_ITEM = '.tgl > span, .tg-epingle .txt > div, .tg-dessous .tags > span, .tg-bagage, .tg-tampon';

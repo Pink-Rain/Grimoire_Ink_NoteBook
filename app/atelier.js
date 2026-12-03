@@ -134,7 +134,7 @@ function nbAtChoixHTML(T) {
     const sel = nbAtSel && nbAtSel.P === P && nbAtSel.id === v.id, pr = v.precis || [];
     const num = withNum ? nbAtNum(nbValNum(tt, v.id)) : '';
     h += `<div class="nbatval" data-nbatv="${P}:${v.id}"><span class="nbatpair${withNum ? ' num' : ''}"><span class="nbatchip${sel ? ' on' : ''}"><span class="nbatgrip" data-nbatgrip="${P}:${v.id}" title="glisser" aria-label="Glisser">${nbAtGripSVG()}</span><span class="nbatlab" data-nbatlab="${P}:${v.id}" spellcheck="false">${esc(v.label)}</span><button type="button" class="x" data-nbatdel="${P}:${v.id}" aria-label="Retirer ${esc(v.label)}">✕</button></span>${withNum ? `<input class="nbatnum" data-nbatnum="${P}:${v.id}" value="${esc(num)}" inputmode="decimal" autocomplete="off" aria-label="Le nombre de « ${esc(v.label)} »" title="nombre du choix">` : ''}</span></div>`;
-    if (pr.length || sel) h += `<div class="nbatprecis">${pr.map((d, j) => `<span class="nbatpc"><span>${esc(d)}</span><button type="button" class="x" data-nbatpdel="${P}:${v.id}:${j}" aria-label="Retirer ${esc(d)}">✕</button></span>`).join('')}${sel ? `<input class="nbatpnew" data-nbatpnew="${P}:${v.id}" placeholder="plus précis…" autocomplete="off" enterkeyhint="done" aria-label="Plus précis">${nbI(NB_AT_INFO.precis)}` : ''}</div>`;
+    if (pr.length || sel) h += `<div class="nbatprecis">${pr.map((d, j) => `<span class="nbatpc"><span>${esc(d)}</span><button type="button" class="x" data-nbatpdel="${P}:${v.id}:${j}" aria-label="Retirer ${esc(d)}">✕</button></span>`).join('')}${sel || pr.length ? `<input class="nbatpnew" data-nbatpnew="${P}:${v.id}" placeholder="plus précis…" autocomplete="off" enterkeyhint="done" aria-label="Plus précis">${nbI(NB_AT_INFO.precis)}` : ''}</div>`;
   });
   h += `<div class="nbatadd"><input class="nbatnew" data-nbatnew="${P}" placeholder="Une valeur, puis Entrée" autocomplete="off" enterkeyhint="done" aria-label="Nouvelle valeur">${withNum ? `<input class="nbatnewnum" data-nbatnewnum="${P}" placeholder="nº" inputmode="decimal" autocomplete="off" aria-label="Son nombre">` : ''}</div></div>`;
   return h;
@@ -704,7 +704,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbatgr { display: block; }
 .nbatlab { outline: none; cursor: text; min-width: 1ch; }
 .nbatlab[contenteditable="true"] { text-decoration: underline dotted; text-underline-offset: 3px; }
-#app .nbatchip .x, #app .nbatpc .x { opacity: .4; font-size: 9px; padding: 0 0 0 1px; min-width: 0; min-height: 0; background: none; border: 0; }
+#app .nbatchip .x, #app .nbatpc .x { opacity: .4; font-size: 9px; padding: 0 0 0 1px; width: auto; height: auto; min-width: 0; min-height: 0; background: none; border: 0; line-height: 1; }
 #app .nbatchip .x:hover, #app .nbatpc .x:hover { opacity: .9; }
 .nbatnum { width: 34px; min-width: 26px; margin-left: 2px; padding: 0 6px; border: 0; border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--ink) 13%, transparent); color: inherit; font-family: var(--f-mono); font-size: 11px; text-align: center; outline: none; }
 .nbatnum:focus { background: color-mix(in srgb, var(--ink) 20%, transparent); }
@@ -786,7 +786,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbat .ttile.nbattype { padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
 .nbattype .thead { gap: 10px; }
 .nbattype .tn { font-size: 19px; line-height: 1.15; }
-.nbattype .thead .nbi { opacity: .4; margin-left: -2px; }
+.nbattype .thead .nbi { opacity: .4; margin: 0 0 0 -2px; width: auto; height: auto; flex: none; }
+.nbattype .thead .tn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nbattl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .nbattl .k2 { font-size: 9.5px; }
 .nbatv { font-family: var(--f-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; padding: 0; }
@@ -822,12 +823,12 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 /* le téléphone : deux tuiles par ligne */
 #app.phone .nbat .nbathd { gap: 10px; }
 #app.phone .nbat .nbathd h1 { font-size: 36px; }
-#app.phone .nbat .attabs.nbattabs { gap: 4px 14px; margin-top: 14px; }
+#app.phone .nbat .attabs.nbattabs { gap: 4px 14px; margin-top: 26px; }
 #app.phone .nbattab { gap: 3px; }
 #app.phone .nbattabs button[data-attab] { font-size: 16.5px; }
 #app.phone .nbatscopes { gap: 4px 12px; margin-top: 8px; }
-#app.phone .nbatscopes button { font-size: 14px; }
-#app.phone .nbatbody { margin-top: 18px; }
+#app.phone .nbatscopes button { font-size: 14px; padding: 0; line-height: 1.25; }
+#app.phone .nbatbody { margin-top: 26px; }
 #app.phone .nbatfam { margin-top: 14px; }
 #app.phone .nbatgap { height: 12px; }
 #app.phone .nbat .tgrid.nbatgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -852,5 +853,6 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 #app.phone .nbattl .k2, #app.phone .nbatv { font-size: 8px; }
 #app.phone .nbatflist { padding-left: 26px; }
 #app.phone .nbat .atcat.nbatcat h2 { font-size: 18px; margin: 16px 0 8px; }
+#app.phone .nbat .atcat.nbatcat:first-child h2 { margin-top: 0; }
 #app.phone .nbat .ttile.nbatnews { padding: 14px; }
 </style>`);
