@@ -777,8 +777,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbatkinds .nbatwb { font-size: 15px; }
 .nbath .k2 { opacity: .5; }
 /* Types : la mosaïque */
-.nbatcat { margin: 0 0 4px; }
+.nbat .atcat.nbatcat { margin: 0; }
 .nbat .atcat.nbatcat h2 { margin: 22px 0 10px; font-size: 21px; }
+.nbat .atcat.nbatcat:first-child h2 { margin-top: 0; }
 .nbat .atcat.nbatcat h2 svg { width: 22px; height: 22px; }
 .nbatmos { display: flex; gap: 12px; align-items: flex-start; }
 .nbatcol { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
