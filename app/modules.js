@@ -42,7 +42,7 @@ function nbSaison(d = new Date()) {
 const nbSaisonHTML = () => { const s = nbSaison(); return `<div class="nbsaison"><span class="s">${esc(s.nom)}</span><span class="d">du ${esc(s.de)} au ${esc(s.a)}</span></div>`; };
 
 /* ============ Aujourd'hui ============ */
-const nbOnDay = (n, day) => (n.tagv || []).some(tg => { const t = tg.t && typeById(tg.t), v = tg.v; if (!t || t.kind !== 'date' || !v || !v.d) return false; return v.d === day || (!!v.d2 && v.d <= day && day <= v.d2); });
+const nbOnDay = (n, day) => (n.tagv || []).some(tg => { const t = tg.t && typeById(tg.t); return !!t && nbMomentOn(t, tg.v, day); });
 function nbAujHTML(m, L) {
   const st = NB_CAL[m.id] || (NB_CAL[m.id] = {}), now = new Date(), today = nbISO(now), sel = st.sel || today, all = nbModBase(m, L);
   const y = st.y ?? now.getFullYear(), mo = st.mo ?? now.getMonth(), lead = (new Date(y, mo, 1).getDay() + 6) % 7, days = new Date(y, mo + 1, 0).getDate();

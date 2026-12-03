@@ -30,13 +30,12 @@ function nbValKey(n, tagId) {
   const tg = (n.tagv || []).find(x => x.t === tagId), v = tg ? tg.v : null;
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return NaN;
   switch (t.kind) {
-    case 'choix': { const i = (t.values || []).findIndex(x => x.id === v); return i < 0 ? NaN : i; }
-    case 'multi': { const is = v.map(id => (t.values || []).findIndex(x => x.id === id)).filter(i => i >= 0); return is.length ? Math.min(...is) : NaN; }
-    case 'note': return -v;                       /* les mieux notées d'abord */
-    case 'echelle': return v.n ? -v.n : NaN;
+    case 'choix': { if (nbChoixNum(t)) { const x = numOf(t, v); return x == null ? NaN : -x; }   /* les plus hauts d'abord */
+      const i = (t.values || []).findIndex(x => x.id === v); return i < 0 ? NaN : i; }
+    case 'multi': { if (nbChoixNum(t)) { const x = numOf(t, v); return x == null ? NaN : -x; } const is = v.map(id => (t.values || []).findIndex(x => x.id === id)).filter(i => i >= 0); return is.length ? Math.min(...is) : NaN; }
     case 'case': return v ? 1 : 0;                /* les pas cochées d'abord */
-    case 'nombre': return +v;
-    case 'date': return v.d ? Date.parse(v.d) : NaN;
+    case 'nombre': return (t.opts || {}).forme === 'icones' ? -v : +v;   /* les mieux notées d'abord */
+    case 'date': { const d = nbMomentDay(t, v); return d ? Date.parse(d) : NaN; }
     case 'texte': return String(v[0] || '').toLowerCase();
     default: return NaN;
   }
@@ -76,12 +75,13 @@ function nbGroupsOf(t) {
   const o = t.opts || {}, c = (op, val) => ({ k: 'tag', tag: t.id, op, val });
   if (t.kind === 'choix' || t.kind === 'multi') return (t.values || []).map(v => ({ label: v.label, cond: c('eq', v.id) }));
   if (t.kind === 'case') return [{ label: 'Cochées', cond: c('coche') }, { label: 'Pas cochées', cond: c('pascoche') }];
-  if (t.kind === 'note') { const N = Math.max(1, +o.max || 5), ic = NOTE_ICONS[o.icon] || '★'; return Array.from({ length: N }, (_, i) => N - i).map(k => ({ label: o.display === 'curseur' ? `${k} / ${N}` : ic.repeat(k), cond: c('neq', k), give: c('min', k) })); }
-  if (t.kind === 'echelle') { const L = Math.max(2, +o.levels || 5); return Array.from({ length: L }, (_, i) => i + 1).map(k => ({ label: echLabel(o, k), cond: c('eeq', k) })); }
+  if (t.kind === 'nombre' && nbNumGroupable(t)) { const N = Math.round(+o.max), lo = Math.max(0, Math.round(+o.min || 0)); return Array.from({ length: N - lo + 1 }, (_, i) => N - i).filter(k => k > 0 || lo === 0).map(k => ({ label: o.forme === 'icones' ? '\u2605'.repeat(k) || '0' : `${k} / ${N}`, html: o.forme === 'icones' ? `<span class="nbicos">${Array.from({ length: N }, (_, j) => nbIconSVG(o.icone || 'etoile', j < k, 12)).join('')}</span>` : null, cond: c('egal', k), give: c('egal', k) })); }
   if (t.kind === 'date' || t.kind === 'auto') return [['passe', 'Passé'], ['auj', 'Aujourd’hui'], ['avenir', 'À venir']].map(([op, l]) => ({ label: l, cond: c(op) }));
   return [];
 }
-const NB_GROUPABLE = ['choix', 'multi', 'case', 'note', 'echelle'];
+const NB_GROUPABLE = ['choix', 'multi', 'case', 'nombre'];
+/* un Nombre se range en groupes quand il va de 0 (ou 1) à 10 au plus (l'ancienne Note) */
+function nbNumGroupable(t) { const o = (t && t.opts) || {}; return t && t.kind === 'nombre' && o.max != null && o.max !== '' && +o.max <= 10 && +o.max >= 1 && (+o.min || 0) >= 0; }
 
 /* ============ les formes d'un module ============ */
 const NB_FORMES = [['mosaique', 'Mosaïque'], ['liste', 'Liste'], ['nombre', 'Un nombre'], ['colonnes', 'Colonnes'], ['calendrier', 'Calendrier'], ['frise', 'Frise'], ['pixels', 'Pixels'], ['tableau', 'Tableau']];
@@ -138,7 +138,8 @@ function nbPixHTML(m, ns) {
     (by[d] = by[d] || []).push(n);
     if (!t) { lvl[d] = Math.min(5, (lvl[d] || 0) + 1); return; }
     const tg = (n.tagv || []).find(x => x.t === t.id), v = tg && tg.v, o = t.opts || {};
-    const k = t.kind === 'note' ? (v ? Math.ceil(5 * v / Math.max(1, +o.max || 5)) : 0) : t.kind === 'echelle' ? (v && v.n ? Math.ceil(5 * v.n / Math.max(2, +o.levels || 5)) : 0) : t.kind === 'case' ? (v ? 5 : 1) : 1;
+    const num = numOf(t, v), top = t.kind === 'nombre' ? +o.max : Math.max(1, ...(t.values || []).map(x => nbValNum(t, x.id) || 0)), lo = t.kind === 'nombre' ? (+o.min || 0) : 0;
+    const k = num != null && top > lo ? Math.max(1, Math.ceil(5 * (num - lo) / (top - lo))) : t.kind === 'case' ? (v ? 5 : 1) : 1;
     lvl[d] = Math.max(lvl[d] || 0, k);
   });
   let g = '';
@@ -266,7 +267,7 @@ function nbModSetHTML(m, L) {
     h += `<span class="k2">Forme</span>${nbFam(NB_FORMES.map(([k, l]) => ['forme:' + k, l]), 'data-nbms', v => v === 'forme:' + f)}`;
     if (f === 'colonnes') h += `<span class="k2">Une colonne par valeur de</span>${groupT.length ? nbFam(groupT.map(([id, nm]) => ['groupTag:' + id, nm]), 'data-nbms', v => v === 'groupTag:' + m.groupTag) : nbHint('Il faut une étiquette Choix, Case, Note ou Échelle.')}`;
     if (['calendrier', 'frise', 'pixels'].includes(f)) h += `<span class="k2">La date</span>${nbFam(dates.map(([id, nm]) => ['dateSrc:' + id, nm]), 'data-nbms', v => v === 'dateSrc:' + (m.dateSrc || 'cree'))}`;
-    if (f === 'pixels') h += `<span class="k2">L’encre de chaque jour</span>${nbFam([['pxTag:', 'Le nombre de notes'], ...nbLieuTypes(L).filter(t => ['note', 'echelle', 'case'].includes(t.kind)).map(t => ['pxTag:' + t.id, t.name])], 'data-nbms', v => v === 'pxTag:' + (m.pxTag || ''))}`;
+    if (f === 'pixels') h += `<span class="k2">L’encre de chaque jour</span>${nbFam([['pxTag:', 'Le nombre de notes'], ...nbLieuTypes(L).filter(t => (t.kind === 'nombre' && t.opts && t.opts.max != null && t.opts.max !== '') || nbChoixNum(t) || t.kind === 'case').map(t => ['pxTag:' + t.id, t.name])], 'data-nbms', v => v === 'pxTag:' + (m.pxTag || ''))}`;
     if (!['calendrier', 'pixels', 'nombre'].includes(f)) {
       const ordre = m.ordre || (m.kind === 'pick' ? 'main' : 'recent');
       h += `<span class="k2">Ordre</span>${nbFam(NB_ORDRES.filter(([k]) => k !== 'main' || m.kind === 'pick').map(([k, l]) => ['ordre:' + k, l]), 'data-nbms', v => v === 'ordre:' + ordre)}`;

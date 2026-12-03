@@ -13,7 +13,7 @@ const nbObsBook = n => (n.pageId && (nodeById(n.pageId) || {}).bookId) || n.book
 function nbObserve(b, note) {
   const A = typeById(b.a), B = typeById(b.b); if (!A || !B) return null;
   const book = nbObsBook(note), days = {};
-  const valB = n => { const tg = (n.tagv || []).find(x => x.t === B.id), v = tg && tg.v; if (v == null || v === '') return null; return B.kind === 'echelle' ? (v.n || null) : +v || (v === 0 ? 0 : null); };
+  const valB = n => { const tg = (n.tagv || []).find(x => x.t === B.id), v = tg && tg.v; if (v == null || v === '') return null; const x = numOf(B, v); return x == null || Number.isNaN(x) ? null : x; };
   const hasA = n => { const tg = (n.tagv || []).find(x => x.t === A.id), v = tg && tg.v; if (!tg) return false; if (A.kind === 'case') return !!v; if (!v || (Array.isArray(v) && !v.length)) return false; return !b.av || (Array.isArray(v) ? v.includes(b.av) : v === b.av); };
   db.notes.forEach(n => {
     if (n.deleted || n.id === note.id || n.bookId !== book) return;

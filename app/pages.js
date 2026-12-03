@@ -20,7 +20,7 @@
 function nbSet(o, path, v) { const ks = path.split('.'); let x = o; ks.slice(0, -1).forEach(k => { x = x[k] = x[k] || {}; }); x[ks[ks.length - 1]] = v; }
 function nbGet(o, path) { return path.split('.').reduce((x, k) => x == null ? undefined : x[k], o); }
 const nbTrait = (seed, op = .45) => `<svg class="nbtrait" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">${nbVE(S(handLine(0, 3, 100, 3, seed, { amp: .6, bow: 1, over: 0 }), 1, op))}</svg>`;
-const nbDatedToday = n => { const d = nbISO(new Date()); return (n.tagv || []).some(tg => { const t = tg.t && typeById(tg.t), v = tg.v; if (!t || t.kind !== 'date' || !v) return false; if (v.d === d) return true; return !!(v.d && v.d2 && v.d <= d && d <= v.d2); }); };
+const nbDatedToday = n => { const d = nbISO(new Date()); return (n.tagv || []).some(tg => { const t = tg.t && typeById(tg.t); return !!t && (t.opts || {}).genre !== 'periode' && nbMomentOn(t, tg.v, d); }); };
 
 /* ============ la ligne de résumé (pages et modules) ============ */
 function nbResumeHTML(ns, tags, seed, sansCompte) {
@@ -31,17 +31,22 @@ function nbResumeHTML(ns, tags, seed, sansCompte) {
     const o = t.opts || {}, vs = ns.map(n => ({ n, tg: (n.tagv || []).find(x => x.t === t.id) })).filter(x => x.tg);
     switch (t.kind) {
       case 'case': { const k = vs.filter(x => x.tg.v).length; parts.push(`${k} sur ${ns.length} cochée${k > 1 ? 's' : ''}`); if (ns.length) { const w = 100 * k / ns.length; bar = `<svg class="nbrbar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">${nbVE(S(handLine(0, 3, 100, 3, seed, { amp: .3, bow: .4, over: 0 }), 1, .25))}${k ? nbVE(S(handLine(0, 3, Math.max(2, w), 3, seed + 1, { amp: .3, bow: .4, over: 0 }), 2.4, .8)) : ''}</svg>`; } break; }
-      case 'nombre': { const xs = vs.map(x => +x.tg.v).filter(x => !Number.isNaN(x)); if (xs.length) parts.push(`${String(Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100).replace('.', ',')}${o.unit ? ' ' + o.unit : ''} en tout`); break; }
-      case 'note': { const xs = vs.map(x => +x.tg.v).filter(x => x > 0); if (xs.length) { const m = xs.reduce((a, b) => a + b, 0) / xs.length, ic = NOTE_ICONS[o.icon] || '★', full = Math.floor(m); parts.push('en moyenne ' + (o.display === 'curseur' ? `${String(Math.round(m * 10) / 10).replace('.', ',')} / ${o.max || 5}` : ic.repeat(full) + (m - full >= .5 ? '½' : ''))); } break; }
-      case 'echelle': { const c = {}; vs.forEach(x => { if (x.tg.v && x.tg.v.n) c[x.tg.v.n] = (c[x.tg.v.n] || 0) + 1; }); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; if (top) parts.push(`surtout « ${echLabel(o, +top)} »`); break; }
-      case 'choix': case 'multi': { const c = {}; vs.forEach(x => [].concat(x.tg.v || []).forEach(id => { c[id] = (c[id] || 0) + 1; })); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0], lab = top && ((t.values || []).find(v => v.id === top) || {}).label; if (lab) parts.push(`surtout « ${lab} »`); break; }
+      case 'nombre': {
+        const xs = vs.map(x => x.tg.v).filter(x => x != null && x !== '' && !Number.isNaN(+x)).map(Number); if (!xs.length) break;
+        if (o.forme && o.forme !== 'chiffre' && o.max != null && o.max !== '') { const m = xs.reduce((a, b) => a + b, 0) / xs.length; parts.push(`en moyenne ${String(Math.round(m * 10) / 10).replace('.', ',')}${o.unit ? ' ' + o.unit : ` / ${o.max}`}`); }
+        else parts.push(`${String(Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100).replace('.', ',')}${o.unit ? ' ' + o.unit : ''} en tout`);
+        break;
+      }
+      case 'choix': case 'multi': {
+        if (nbChoixNum(t) && o.nombres) { const xs = vs.map(x => numOf(t, x.tg.v)).filter(x => x != null); if (xs.length) { const m = xs.reduce((a, b) => a + b, 0) / xs.length; parts.push(`en moyenne ${String(Math.round(m * 10) / 10).replace('.', ',')}`); } break; }
+        const c = {}; vs.forEach(x => [].concat(x.tg.v || []).forEach(id => { c[id] = (c[id] || 0) + 1; })); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0], lab = top && ((t.values || []).find(v => v.id === top) || {}).label; if (lab) parts.push(`surtout « ${lab} »`); break; }
       case 'date': {
-        if (o.mode === 'heures') {
+        if (o.heure && o.plage && (o.genre || 'evenement') === 'evenement') {
           const lun = new Date(); lun.setHours(0, 0, 0, 0); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7)); const dim = new Date(lun); dim.setDate(lun.getDate() + 6);
           let min = 0; vs.forEach(({ tg }) => { const v = tg.v || {}, d = nbParseDay(v.d); if (!d || d < lun || d > dim || !v.t || !v.t2) return; const [a, b] = [v.t, v.t2].map(s => s.split(':').map(Number)); min += Math.max(0, (b[0] * 60 + b[1]) - (a[0] * 60 + a[1])); });
           if (min) parts.push(`${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} cette semaine`);
         } else {
-          const ds = vs.map(x => x.tg.v && x.tg.v.d).filter(Boolean).sort(), next = ds.find(d => d >= today), last = ds.filter(d => d < today).pop();
+          const ds = vs.map(x => nbMomentDay(t, x.tg.v)).filter(Boolean).sort(), next = ds.find(d => d >= today), last = ds.filter(d => d < today).pop();
           if (next) parts.push(`la prochaine : ${quand(next)}`); else if (last) parts.push(`la dernière : ${relTime(last + 'T12:00:00')}`);
         }
         break;

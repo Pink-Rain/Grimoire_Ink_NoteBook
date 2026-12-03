@@ -69,21 +69,21 @@ function nbTagEditHTML(n, only) {
     const t = tg.t && typeById(tg.t); if (!t) return '';
     const v = tg.v, o = t.opts || {};
     let ed = '';
-    if (t.kind === 'choix' || t.kind === 'multi') ed = `<div class="famrow">${t.values.map(x => `<button class="famb" data-nbtv="${i}:${x.id}" aria-current="${t.kind === 'multi' ? (v || []).includes(x.id) : v === x.id}">${esc(x.label)}</button>`).join('')}</div>`;
+    if (t.kind === 'choix' || t.kind === 'multi') ed = nbChoixEditHTML(t, tg, n.id + ':' + i);   /* sortes.js : valeurs, plus précis, « Une valeur, puis Entrée » */
     else if (t.kind === 'texte') ed = `<label class="field ink" data-ink="line"><input data-nbtin="${i}" value="${esc((v || [])[0] || '')}" placeholder="Texte" autocomplete="off"></label>`;
-    else if (t.kind === 'nombre') ed = `<label class="field ink" data-ink="line"><input data-nbtnum="${i}" type="number" inputmode="decimal" value="${v == null ? '' : esc(v)}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''}>${o.unit ? ` <span class="k2">${esc(o.unit)}</span>` : ''}</label>`;
+    else if (t.kind === 'nombre') ed = nbNombreEditHTML(t, v, n.id + ':' + i);
     else if (t.kind === 'note') { const N = Math.max(1, +o.max || 5), ic = { etoile: '★', coeur: '♥', lune: '☾', rond: '●' }[o.icon || 'etoile'] || '★'; ed = `<div class="famrow">${Array.from({ length: N }, (_, k) => `<button class="famb" data-nbtnote="${i}:${k + 1}" aria-current="${(v || 0) >= k + 1}">${o.display === 'curseur' ? k + 1 : ic}</button>`).join('')}</div>`; }
     else if (t.kind === 'case') ed = `<div class="famrow"><button class="famb nbcasebtn" data-nbtcase="${i}" aria-current="${!!v}" aria-label="${v ? 'Cochée' : 'Pas cochée'}">${nbCaseHTML(!!v, n.seed)}</button></div>`;
     else if (t.kind === 'echelle') { const L = Math.max(2, +o.levels || 5); ed = `<div class="famrow">${Array.from({ length: L }, (_, k) => `<button class="famb" data-nbtech="${i}:${k + 1}" aria-current="${v && v.n === k + 1}">${esc(echLabel(o, k + 1))}</button>`).join('')}</div>`; }
-    else if (t.kind === 'date') {
-      const d = v || {}, m = o.mode || 'date', inp = (f, type) => `<input data-nbtdate="${i}:${f}" type="${type}" value="${esc(d[f] || '')}">`;
-      ed = `<div class="nbdates">${m === 'heure' ? inp('t', 'time') : m === 'dateheure' ? inp('d', 'date') + inp('t', 'time') : m === 'jours' ? inp('d', 'date') + ' → ' + inp('d2', 'date') : m === 'heures' ? inp('d', 'date') + inp('t', 'time') + ' → ' + inp('t2', 'time') : inp('d', 'date')}</div>`;
-    } else ed = `<p class="hint">${esc(fmtValue(t, v, n) || '—')} · à régler par le menu de la note (clic droit, appui long) › Étiquettes</p>`;
+    else if (t.kind === 'date') ed = nbMomentEditHTML(t, v, n.id + ':' + i);   /* « 28 nov. 2026 », écrit comme sur la note */
+    else ed = `<p class="hint">${esc(fmtValue(t, v, n) || '—')} · à régler par le menu de la note (clic droit, appui long) › Étiquettes</p>`;
     return `<div class="nbtrow"><span class="k2">${esc(t.name)}</span>${ed}</div>`;
   }).join('');
   if (only != null) return rows;
   return `<span class="k">Étiquettes</span>${rows || '<p class="hint">Pas d’étiquette sur cette note.</p>'}`;
 }
+/* les éditeurs de sortes.js (Choix, Nombre, Moment) : après un changement hors du formulaire */
+window.nbValDone = function (X) { if (nbPop && nbPop.note === X.n) nbTagSave(X.n); else { const y = view.scrollTop; render(); view.scrollTop = y; } };
 /* après un changement : la note est redessinée (à sa place, ou en cours de modification), le pop-up suit son étiquette */
 function nbTagSave(n) {
   touch(n); persist();

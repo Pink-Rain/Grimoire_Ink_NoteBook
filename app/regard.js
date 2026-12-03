@@ -25,7 +25,8 @@ const NB_DATE_OPS = [['passe', 'Passé'], ['auj', 'Aujourd’hui'], ['avenir', '
   ['cejour', 'Ce jour-là, les années passées'], ['moisla', 'Ce mois-là, les années passées'], ['sansdate', 'Sans date']];
 const NB_N_OPS = ['prochains', 'derniers', 'ilya'];
 const NB_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-const NB_SUJETS = [['type', 'Type de note'], ['fav', 'Favorite'], ['image', 'Avec une image'], ['modif', 'Modifiée'], ['ouvert', 'Rouverte'], ['cite', 'Citée ici']];
+/* « Quoi » (0.7.0 : plus de « Rouverte » ni d'« Avec une image » ; les anciennes conditions restent lisibles) */
+const NB_SUJETS = [['type', 'Type de note'], ['fav', 'Favorite'], ['modif', 'Modifiée'], ['cite', 'Citée ici']];
 function nbOpsOf(c) {
   const k = c.k || 'tag';
   if (k === 'modif') return [['ilya', 'Pas depuis N jours'], ['derniers', 'Ces N derniers jours']];
@@ -35,13 +36,13 @@ function nbOpsOf(c) {
   const o = t.opts || {};
   switch (t.kind) {
     case 'case': return [['coche', 'Cochée'], ['pascoche', 'Pas cochée']];
-    case 'date': case 'auto': return [...NB_DATE_OPS, ...(o.mode === 'jours' ? [['encours', 'En cours aujourd’hui']] : [])];
+    case 'date': case 'auto': return [...NB_DATE_OPS, ...(t.kind === 'date' && (o.plage || o.genre === 'periode') ? [['encours', 'En cours aujourd’hui']] : [])];
     case 'nombre': return [['plus', 'Plus de'], ['moins', 'Moins de'], ['entre', 'Entre'], ['egal', 'Égal à'], ['vide', 'Vide']];
     case 'note': return [['plus', 'Plus de'], ['moins', 'Moins de'], ['entre', 'Entre'], ['egal', 'Égal à'], ['pasnote', 'Pas notée']];
     case 'echelle': return [['niv', 'Est l’un de'], ['vide', 'Vide']];
     case 'texte': return [['contient', 'Contient'], ['commence', 'Commence par'], ['exact', 'Est exactement'], ['nom', 'Contient le nom de cet endroit'], ['vide', 'Est vide']];
-    case 'choix': return [['eq', 'Est l’un de'], ['nom', 'Est le nom de cet endroit'], ['vide', 'Vide']];
-    case 'multi': return [['eq', 'Contient l’un de'], ['toutes', 'Contient tous'], ['nom', 'Contient le nom de cet endroit'], ['vide', 'Vide']];
+    case 'choix': return [['eq', 'Est l’un de'], ['nom', 'Est le nom de cet endroit'], ['vide', 'Vide'], ...(nbChoixNum(t) ? [['plus', 'Plus de'], ['moins', 'Moins de']] : [])];
+    case 'multi': return [['eq', 'Contient l’un de'], ['toutes', 'Contient tous'], ['nom', 'Contient le nom de cet endroit'], ['vide', 'Vide'], ...(nbChoixNum(t) ? [['plus', 'Plus de'], ['moins', 'Moins de']] : [])];
     case 'lien': return [['lie', 'Liée à'], ['liechap', 'Liée à ce chapitre'], ['a', 'A un lien'], ['sanslien', 'Aucun lien']];
     default: return [['a', 'La porte']];
   }
@@ -55,7 +56,9 @@ const nbISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const nbParseDay = s => { const [y, m, d] = String(s || '').split('-').map(Number); return y ? new Date(y, (m || 1) - 1, d || 1) : null; };
 function nbDateOf(n, t, tg) {
   if (t.kind === 'auto') return new Date(((t.opts || {}).auto === 'modifie' ? n.updatedAt : n.createdAt));
-  const v = tg && tg.v; return v && v.d ? nbParseDay(v.d) : null;
+  const v = tg && tg.v;
+  if (v && (t.opts || {}).genre === 'emploi') { const d = nbMomentDay(t, v); return d ? nbParseDay(d) : null; }   /* un emploi du temps : sa prochaine fois */
+  return v && v.d ? nbParseDay(v.d) : null;
 }
 function nbHourOf(n, t, tg) {
   if (t.kind === 'auto') return new Date(((t.opts || {}).auto === 'modifie' ? n.updatedAt : n.createdAt)).getHours();
@@ -124,19 +127,21 @@ function nbTest(n, c, ctx) {
   const op = c.op || (t.kind === 'choix' || t.kind === 'multi' ? 'eq' : 'a');
   const txt = () => (Array.isArray(v) ? v.join(' ') : String(v == null ? '' : v)).toLowerCase();
   const lab = id => (((t.values || []).find(x => x.id === id) || {}).label || '').trim().toLowerCase();
+  /* le nombre d'un Choix « avec des nombres » ou « en niveaux » */
+  const num = nbIsChoix(t) ? numOf(t, v) : +v, hasN = !empty && num != null && !Number.isNaN(num);
   switch (op) {
-    case 'eq': if (!tg || empty) return false; if (!vals.length) return true; return Array.isArray(v) ? vals.some(x => v.includes(x)) : vals.includes(v);
+    case 'eq': if (!tg || empty) return false; if (c.precis && !(tg.p || []).includes(c.precis)) return false; if (!vals.length) return true; return Array.isArray(v) ? vals.some(x => v.includes(x)) : vals.includes(v);
     case 'toutes': return !empty && Array.isArray(v) && vals.length > 0 && vals.every(x => v.includes(x));
     case 'nom': { const nm = nbCtxName(ctx); if (!nm || empty) return false; if (t.kind === 'texte') return txt().includes(nm); return (Array.isArray(v) ? v : [v]).some(id => lab(id) === nm); }
     case 'vide': case 'pasnote': case 'sanslien': return empty;
     case 'coche': return !!(tg && v);
     case 'pascoche': return !!tg && !v;
     case 'encours': { if (!tg || empty) return false; const a = nbParseDay(v.d), b = nbParseDay(v.d2) || a, d = nbDay(new Date()); return !!a && a <= d && d <= b; }
-    case 'plus': return !empty && c.val != null && c.val !== '' && +v > +c.val;
-    case 'moins': return !empty && c.val != null && c.val !== '' && +v < +c.val;
-    case 'egal': return !empty && c.val != null && c.val !== '' && +v === +c.val;
-    case 'min': return !empty && +v >= +(c.val || 1);   /* (anciennes règles : « au moins ») */
-    case 'neq': return !empty && +v === +c.val;
+    case 'plus': return hasN && c.val != null && c.val !== '' && num > +c.val;
+    case 'moins': return hasN && c.val != null && c.val !== '' && num < +c.val;
+    case 'egal': return hasN && c.val != null && c.val !== '' && num === +c.val;
+    case 'min': return hasN && num >= +(c.val || 1);   /* (anciennes règles : « au moins ») */
+    case 'neq': return hasN && num === +c.val;
     case 'emin': return !empty && +v.n >= +(c.val || 1);
     case 'eeq': return !empty && +v.n === +(c.val || 1);
     case 'niv': return !empty && (!vals.length || vals.map(Number).includes(+v.n)) && (!c.precis || (v.d || []).includes(c.precis));
@@ -148,7 +153,7 @@ function nbTest(n, c, ctx) {
     case 'a': return !!tg && !empty;
     case 'matin': case 'apm': case 'soir': { if (t.kind !== 'auto' && !tg) return false; const h = nbHourOf(n, t, tg); if (h == null) return false; return op === 'matin' ? h >= 5 && h < 12 : op === 'apm' ? h >= 12 && h < 18 : h >= 18 || h < 5; }
     case 'entre':
-      if (t.kind === 'nombre' || t.kind === 'note') return !empty && (c.val == null || c.val === '' || +v >= +c.val) && (c.val2 == null || c.val2 === '' || +v <= +c.val2);
+      if (t.kind === 'nombre' || nbIsChoix(t)) return hasN && (c.val == null || c.val === '' || num >= +c.val) && (c.val2 == null || c.val2 === '' || num <= +c.val2);
       if (t.kind !== 'auto' && !tg) return false; return nbDateIn(nbDateOf(n, t, tg), 'entre', c.n, c);
     default:
       if (NB_DATE_OPS.some(x => x[0] === op)) { if (t.kind !== 'auto' && !tg) return op === 'sansdate'; return nbDateIn(nbDateOf(n, t, tg), op, c.n, c); }
@@ -194,7 +199,7 @@ function nbCondX(c) {   /* « où Statut est Fait », « qui sont favorites »�
   const et = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0] || '';
   const fd = s => s ? new Date(s + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '…';
   switch (op) {
-    case 'eq': return nbVals(c).length ? `où ${nm} ${t.kind === 'multi' ? 'contient' : 'est'} ${ou(labels())}` : `qui portent ${nm}`;
+    case 'eq': return (nbVals(c).length ? `où ${nm} ${t.kind === 'multi' ? 'contient' : 'est'} ${ou(labels())}` : `qui portent ${nm}`) + (c.precis ? `, plus précisément « ${c.precis} »` : '');
     case 'toutes': return `où ${nm} contient ${et(labels())}`;
     case 'nom': return t.kind === 'texte' ? `où ${nm} contient le nom de cet endroit` : `où ${nm} est le nom de cet endroit`;
     case 'vide': return `où ${nm} est vide`;
@@ -240,7 +245,7 @@ function nbCondShort(c) {
   if (k === 'cite') return 'Citées ici';
   const t = typeById(c.tag), o = t.opts || {}, op = c.op || (nbOpsOf(c)[0] || [])[0];
   const lab = id => ((t.values || []).find(x => x.id === id) || {}).label || '…';
-  const val = op === 'eq' || op === 'toutes' ? nbVals(c).map(lab).join(op === 'toutes' ? ' + ' : ', ') : op === 'niv' ? nbVals(c).map(x => echLabel(o, +x)).join(', ') + (c.precis ? ' · ' + c.precis : '')
+  const val = op === 'eq' || op === 'toutes' ? nbVals(c).map(lab).join(op === 'toutes' ? ' + ' : ', ') + (c.precis ? ' › ' + c.precis : '') : op === 'niv' ? nbVals(c).map(x => echLabel(o, +x)).join(', ') + (c.precis ? ' · ' + c.precis : '')
     : op === 'plus' ? '> ' + (c.val ?? '…') : op === 'moins' ? '< ' + (c.val ?? '…') : op === 'egal' || op === 'neq' ? '= ' + (c.val ?? '…') : op === 'min' ? '≥ ' + (c.val || 1)
       : op === 'entre' ? (t.kind === 'nombre' || t.kind === 'note' ? `${c.val ?? '…'} à ${c.val2 ?? '…'}` : 'entre deux dates') : op === 'emin' ? '≥ ' + echLabel(o, +c.val || 1) : op === 'eeq' ? echLabel(o, +c.val || 1)
         : op === 'contient' || op === 'commence' || op === 'exact' ? '« ' + (c.val || '…') + ' »' : op === 'lie' ? (c.val ? refTitle(c.val) : '') : op === 'jour' ? NB_JOURS[(+c.val || 1) - 1] : op === 'a' ? ''
@@ -278,53 +283,85 @@ function nbRuleText(pg) {
 
 /* ============ le pop-up qui construit la phrase (règles et modules) ============ */
 const nbFamR = (rows, attr, cur) => `<div class="famrow">${rows.map(([v, l]) => `<button class="famb" ${attr}="${esc(v)}" aria-current="${cur(v)}">${esc(l)}</button>`).join('')}</div>`;
-/* une condition : at = { b: le livre, types: les étiquettes proposées, here: vrai si « citée ici » a un sens } */
+/* une condition, dans le pop-up léger (0.7.0, planches P-D3, P-D4, P-D8) : le menu « Quoi », puis les possibilités de ce qu'on
+   a choisi (pour Étiquette : les étiquettes, puis la condition et les valeurs).
+   at = { b: le livre, types: les étiquettes proposées, here: vrai si « citée ici » a un sens } */
 function nbCondHTML(c, at) {
   const k = c.k || 'tag', t = k === 'tag' && typeById(c.tag), fam = nbFamR, vals = nbVals(c);
-  let h = `<span class="k2">Quoi</span>${fam(at.types.map(x => ['tag:' + x.id, x.name]), 'data-nbck', v => v === 'tag:' + c.tag && k === 'tag')}
-    ${fam(NB_SUJETS.filter(([s]) => s !== 'cite' || at.here), 'data-nbck', v => v === k && !!c.k)}`;
-  if (!at.types.length) h += `<p class="hint">Aucune étiquette ici pour l’instant (Atelier › Étiquettes).</p>`;
-  if (k === 'type' && c.k) h += `<span class="k2">Le type</span>${fam(GENRES, 'data-nbcval', v => v === c.val)}`;
+  const quoi = [['tag', 'Étiquette'], ...NB_SUJETS.filter(([s]) => s !== 'cite' || at.here)];
+  let h = `<div class="nbcquoi">${nbSel('data-nbck', quoi, k)}</div>`;
+  if (k === 'tag') h += at.types.length ? fam(at.types.map(x => ['tag:' + x.id, x.name]), 'data-nbck', v => v === 'tag:' + c.tag) : `<p class="hint">Pas encore d’étiquette ici.</p>`;
+  if (k === 'type') h += fam(GENRES, 'data-nbcval', v => v === c.val);
   const ops = nbOpsOf(c), op = c.op || (ops[0] || [])[0];
+  if ((k === 'tag' && t) || k === 'modif') h += '<hr class="nbcsep">';
   if (ops.length > 1) h += `<span class="k2">Condition</span>${fam(ops.map(([v, l]) => [v, l.replace('N ', (c.n ?? 7) + ' ')]), 'data-nbcop', v => v === op)}`;
-  if (NB_N_OPS.includes(op)) h += `<label class="field ink nbcn" data-ink="line"><input data-nbcn type="number" min="0" inputmode="numeric" value="${c.n ?? 7}"> <span class="k2">jours</span></label>`;
+  if (NB_N_OPS.includes(op)) h += `<label class="nbline nbcn"><input class="nbnum" data-nbcn type="number" min="0" inputmode="numeric" value="${c.n ?? 7}"> <span class="k2">jours</span></label>`;
   if (t) {
-    const o = t.opts || {};
-    if ((t.kind === 'choix' || t.kind === 'multi') && (op === 'eq' || op === 'toutes')) h += `<span class="k2">${op === 'toutes' ? 'Toutes ces valeurs' : 'L’une de ces valeurs'}</span><div class="famrow">${(t.values || []).map(v => `<button class="famb" data-nbcmulti="${v.id}" aria-current="${vals.includes(v.id)}">${esc(v.label)}</button>`).join('')}</div>`;
-    if (t.kind === 'echelle' && op === 'niv') {
-      const L = Math.max(2, +o.levels || 5);
-      h += `<span class="k2">L’un de ces niveaux</span><div class="famrow">${Array.from({ length: L }, (_, i) => `<button class="famb" data-nbcmulti="${i + 1}" aria-current="${vals.map(Number).includes(i + 1)}">${esc(echLabel(o, i + 1))}</button>`).join('')}</div>`;
-      const dets = [...new Set(vals.flatMap(x => (o.details || [])[+x - 1] || []))];
+    if (nbIsChoix(t) && (op === 'eq' || op === 'toutes')) {
+      h += `<span class="k2">Valeurs</span><div class="famrow">${(t.values || []).map(v => `<button class="famb" data-nbcmulti="${v.id}" aria-current="${vals.includes(v.id)}">${esc(v.label)}</button>`).join('')}</div>`;
+      const dets = [...new Set((t.values || []).filter(v => vals.includes(v.id)).flatMap(v => v.precis || []))];
       if (dets.length) h += `<span class="k2">Plus précis</span>${fam([['', 'Peu importe'], ...dets.map(d => [d, d])], 'data-nbcprecis', v => v === (c.precis || ''))}`;
     }
-    if (['plus', 'moins', 'egal'].includes(op)) h += `<label class="field ink" data-ink="line"><input data-nbcnum="val" type="number" inputmode="decimal" value="${c.val ?? ''}" placeholder="Nombre"></label>`;
-    if (op === 'entre' && (t.kind === 'nombre' || t.kind === 'note')) h += `<div class="nbentre"><label class="field ink" data-ink="line"><input data-nbcnum="val" type="number" inputmode="decimal" value="${c.val ?? ''}" placeholder="De"></label><label class="field ink" data-ink="line"><input data-nbcnum="val2" type="number" inputmode="decimal" value="${c.val2 ?? ''}" placeholder="À"></label></div>`;
-    if (op === 'entre' && (t.kind === 'date' || t.kind === 'auto')) h += `<div class="nbentre nbdates"><input data-nbcdate="val" type="date" value="${esc(c.val || '')}"> → <input data-nbcdate="val2" type="date" value="${esc(c.val2 || '')}"></div>`;
+    if (['plus', 'moins', 'egal'].includes(op)) h += `<label class="nbline"><input class="nbnum" data-nbcnum="val" type="number" inputmode="decimal" value="${c.val ?? ''}" placeholder="nombre">${t.opts && t.opts.unit ? `<span>${esc(t.opts.unit)}</span>` : ''}</label>`;
+    if (op === 'entre' && (t.kind === 'nombre' || nbIsChoix(t))) h += `<div class="nbline"><input class="nbnum" data-nbcnum="val" type="number" inputmode="decimal" value="${c.val ?? ''}" placeholder="de"><span class="nbarrow">→</span><input class="nbnum" data-nbcnum="val2" type="number" inputmode="decimal" value="${c.val2 ?? ''}" placeholder="à"></div>`;
+    if (op === 'entre' && (t.kind === 'date' || t.kind === 'auto')) h += `<div class="nbline"><input class="nbmd" data-nbcjour="val" value="${esc(c.val ? nbJourTxt(c.val) : '')}" placeholder="du…" autocomplete="off"><span class="nbarrow">→</span><input class="nbmd" data-nbcjour="val2" value="${esc(c.val2 ? nbJourTxt(c.val2) : '')}" placeholder="au…" autocomplete="off"></div>`;
     if (op === 'jour') h += fam(NB_JOURS.map((j, i) => [String(i + 1), j]), 'data-nbcval', v => +v === +(c.val || 1));
-    if (['contient', 'commence', 'exact'].includes(op)) h += `<label class="field ink" data-ink="line"><input data-nbctxt value="${esc(c.val || '')}" placeholder="Un mot" autocomplete="off"></label>`;
-    if (op === 'lie') h += `<span class="k2">Liée à</span>${fam(pagesOf(at.b.id).slice(0, 60).map(p => ['page:' + p.id, p.title || 'Page sans nom']), 'data-nbcref', v => c.val && v === c.val.k + ':' + c.val.id)}`;
-    if (op === 'nom') h += `<p class="hint">Renomme la page (ou le chapitre), et elle montre autre chose, sans rien régler.</p>`;
+    if (['contient', 'commence', 'exact'].includes(op)) h += `<label class="nbline"><input class="nbmd" data-nbctxt value="${esc(c.val || '')}" placeholder="un mot" autocomplete="off"></label>`;
+    if (op === 'lie') h += (c.val ? `<div class="nbchips2"><span class="nbchip2 on"><span>${esc(refTitle(c.val))}</span></span></div>` : '') + nbFindHTML('page', 'data-nbcrefp', { book: at.b && at.b.id, cur: c.val ? [c.val.id] : [], key: 'nbcrefp' });
   }
   return h;
 }
-/* un regard entier : la phrase, les trois tiroirs, et la condition qu'on règle */
+/* un regard entier : les trois tiroirs, chacun avec ses conditions en petites étiquettes (✕) et un + ; la phrase entière va
+   dans le ⓘ de la fenêtre (nbPhraseR). Le + (ou une étiquette touchée) ouvre le pop-up léger de la condition, à cet endroit. */
 function nbRegardHTML(obj, at, lead) {
   const R = nbEnsureT(obj), ed = nbPop && nbPop.edit;
-  let h = `<p class="nbphrase">${esc(nbPhraseR(lead, obj))}</p>`;
+  let h = '';
   NB_TIROIRS.forEach(([d, l]) => {
-    h += `<div class="nbtiroir"><span class="k2">${l}</span><div class="nbchips">${R[d].map((c, i) => `<span class="nbchip${ed && ed.d === d && ed.i === i ? ' on' : ''}"><button data-nbred="${d}:${i}">${esc(nbCondShort(c))}</button><button class="x" data-nbrdel="${d}:${i}" aria-label="Retirer">✕</button></span>`).join('')}<button class="nbplus" data-nbradd="${d}" aria-label="Ajouter une condition" title="Ajouter une condition">+</button></div></div>`;
+    const chips = R[d].map((c, i) => [c, i]).filter(([c]) => nbCondReady(c));
+    const editing = ed && ed.d === d && R[d][ed.i];
+    const atPlus = editing && !nbCondReady(R[d][ed.i]);
+    const mine = i => ed && ed.d === d && ed.i === i;
+    h += `<div class="nbtiroir"><span class="k2">${l}</span><div class="nbchips2">${chips.map(([c, i]) => `<span class="nbchip2${mine(i) ? ' on' : ''}"${mine(i) ? ' data-nbsubat' : ''}><button type="button" data-nbred="${d}:${i}">${esc(nbCondShort(c))}</button><button type="button" class="x" data-nbrdel="${d}:${i}" aria-label="Retirer">✕</button></span>`).join('')}<button type="button" class="nbplus2" data-nbradd="${d}"${atPlus ? ' data-nbsubat' : ''} aria-label="Ajouter une condition" title="Ajouter une condition">+</button></div></div>`;
   });
   const c = ed && R[ed.d] && R[ed.d][ed.i];
-  if (c) h += `<div class="nbcondbox">${nbCondHTML(c, at)}</div>`;
+  if (c) h += `<div class="nbsub surface" role="dialog">${nbCondHTML(c, at)}</div>`;
   return h;
 }
-/* ouvrir le regard dans le pop-up courant : refresh() redessine le pop-up après chaque geste */
+/* ouvrir le regard dans le pop-up courant : refresh() redessine le pop-up après chaque geste ; rien ne s'ouvre tout seul */
 function nbRegardBind(obj, refresh) {
   const R = nbEnsureT(obj);
   nbPop.R = obj; nbPop.regDone = refresh;
-  if (!nbPop.edit) { if (!R.toutes.length && !R.une.length && !R.aucune.length) R.toutes.push({}); const d = R.toutes.length ? 'toutes' : R.une.length ? 'une' : 'aucune'; nbPop.edit = { d, i: 0 }; }
-  const ed = nbPop.edit; nbPop.cond = R[ed.d] && R[ed.d][ed.i]; nbPop.condDone = refresh;
+  const ed = nbPop.edit; nbPop.cond = ed && R[ed.d] ? R[ed.d][ed.i] || null : null; if (!nbPop.cond) nbPop.edit = null;
+  nbPop.condDone = refresh;
 }
+/* fermer le pop-up léger (on touche ailleurs dans la fenêtre) : les conditions pas finies s'en vont */
+function nbSubClose() {
+  if (!nbPop || !nbPop.edit) return;
+  const sub = nbPop.el.querySelector('.nbsub'); if (sub) sub.parentNode.removeChild(sub);
+  $$('[data-nbsubat]', nbPop.el).forEach(x => { x.removeAttribute('data-nbsubat'); x.classList.toggle('on', false); });
+  nbPop.edit = null; nbPop.cond = null;
+  if (nbPop.R && nbPop.R.tiroirs) { const R = nbPop.R.tiroirs; ['toutes', 'une', 'aucune'].forEach(d => { R[d] = (R[d] || []).filter(nbCondReady); }); }
+}
+document.addEventListener('click', e => {
+  if (!nbPop || !nbPop.edit || !nbPop.el.contains(e.target)) return;
+  if (e.target.closest('.nbsub, [data-nbred], [data-nbradd], [data-nbrdel], .nbselist')) return;
+  nbSubClose();
+}, true);
+/* sa place : sous la petite étiquette (ou le +), par-dessus la fenêtre, toujours dans l'écran */
+function nbSubPlace() {
+  if (!nbPop) return;
+  const sub = nbPop.el.querySelector('.nbsub'); if (!sub) return;
+  const at = nbPop.el.querySelector('[data-nbsubat]'), W = window.innerWidth, H = window.innerHeight;
+  const r = at ? at.getBoundingClientRect() : nbPop.el.getBoundingClientRect();
+  sub.style.left = '0px'; sub.style.top = '0px'; sub.style.maxHeight = '';
+  const w = sub.offsetWidth, h = sub.offsetHeight;
+  let x = Math.max(8, Math.min(r.left - 12, W - w - 8)), y = r.bottom + 6;
+  if (y + h > H - 8) { if (r.top - h - 6 > 8) y = r.top - h - 6; else { y = Math.max(8, H - h - 8); sub.style.maxHeight = (H - 16) + 'px'; } }
+  sub.style.left = x + 'px'; sub.style.top = y + 'px';
+  const th = app && app.className.match(/\bt-(papier|nuit|cafe)\b/); sub.classList.remove('t-papier', 't-nuit', 't-cafe'); if (th) sub.classList.add(th[0]);
+}
+const nbPopPlace0 = nbPopPlace;
+nbPopPlace = function () { nbPopPlace0.apply(this, arguments); nbSubPlace(); };
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.R || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('[data-nbred], [data-nbrdel], [data-nbradd]'); if (!b) return;
@@ -353,6 +390,7 @@ document.addEventListener('click', e => {
   else if (d.nbcprecis != null) c.precis = d.nbcprecis || null;
   else if (d.nbcval != null) c.val = d.nbcval === '' ? null : d.nbcval;
   else if (d.nbcref) { const [k, id] = d.nbcref.split(':'); c.val = { k, id }; }
+  else if (d.nbcrefp) c.val = { k: 'page', id: d.nbcrefp };
   else return;
   nbPop.condDone();
 });
@@ -363,6 +401,7 @@ document.addEventListener('change', e => {
   else if (el.matches('[data-nbcnum]')) c[el.dataset.nbcnum] = el.value === '' ? null : +el.value;
   else if (el.matches('[data-nbcdate]')) c[el.dataset.nbcdate] = el.value || null;
   else if (el.matches('[data-nbctxt]')) c.val = el.value.trim() || null;
+  else if (el.matches('[data-nbcjour]')) { const j = nbParseJour(el.value); if (el.value.trim() && !j) { toast('Une date comme « 12 mars » ou « demain ».'); return; } c[el.dataset.nbcjour] = j; }
   else return;
   nbPop.condDone();
 });
@@ -465,7 +504,9 @@ function nbGiveCond(n, c, force, ctx) {
   else if ((op === 'vide' || op === 'pasnote' || op === 'sanslien') && force) v = emptyValue(t);
   else return false;
   if (!tg) { tg = { t: t.id, v: null }; (n.tagv = n.tagv || []).push(tg); }
-  tg.v = v; return true;
+  tg.v = v;
+  if (nbIsChoix(t) && op === 'eq' && c.precis) tg.p = [...new Set([...(tg.p || []), c.precis])];
+  return true;
 }
 function nbGiveValue(n, obj, force, ctx) {
   if (!obj || obj.reste) return false;

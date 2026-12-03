@@ -13,16 +13,23 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(root, 'maquette');
 const APP = path.join(root, 'app');
-const OUT = path.join(root, 'web');
+/* NB_OUT : un autre dossier (pour essayer sans toucher web/) */
+const OUT = process.env.NB_OUT ? path.resolve(process.env.NB_OUT) : path.join(root, 'web');
 
 /* ---------- les retouches du code de la maquette ---------- */
 const PATCHES = [
+  ['les valeurs vides et en nombre des étiquettes : remplacées par sortes.js (Choix, Nombre, Moment)',
+    'const emptyValue = t => (',
+    'let emptyValue = t => ('],
+  ['le nombre d’une étiquette (sortes.js : les Choix avec des nombres)',
+    "const numOf = (t, v) => t.kind === 'echelle'",
+    "let numOf = (t, v) => t.kind === 'echelle'"],
   ['pas de « bibliothèque géante » (outil de la maquette)',
     'const GEANT = +(window.GRIMOIRE_GEANT || 0);',
     'const GEANT = 0;'],
   ['au premier lancement, une bibliothèque vide (pas les livres d’exemple)',
     'let settings = { ...DEF }, db = seedData();',
-    'let settings = { ...DEF }, db = window.NB_APP ? nbEmptyDb() : seedData();'],
+    'let settings = { ...DEF }, db = window.NB_APP && !window.NB_DEMO ? nbEmptyDb() : seedData();'],
   ['on ouvre sur la bibliothèque',
     "const state = { view: GEANT ? 'library' : 'page', page: 'p1', book: 'b1', open: new Set(['c1', 'c2', 'c3']), recent: ['p1', 'p4', 'p7'], reveal: true, triIdx: 0 };",
     "const state = { view: 'library', page: null, book: null, open: new Set(), recent: [], reveal: true, triIdx: 0 };"],
@@ -234,7 +241,7 @@ if (/fonts\.googleapis|fonts\.gstatic/.test(page)) throw new Error('index.html :
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 for (const f of ['ink.js', 'sceau.js', 'etiquettes.js', 'menu', 'encre']) cpSync(path.join(SRC, f), path.join(OUT, f), { recursive: true });
-for (const f of ['host.js', 'merge.js', 'boot.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'gestes.js', 'telephone.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
+for (const f of ['host.js', 'merge.js', 'boot.js', 'habit.js', 'sortes.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'gestes.js', 'atelier.js', 'reglages.js', 'tableau.js', 'note.js', 'autres.js', 'telephone.js', 'fonts']) cpSync(path.join(APP, f), path.join(OUT, f), { recursive: true });
 writeFileSync(path.join(OUT, 'notebook.js'), '/* FICHIER FABRIQUÉ par scripts/port-maquette.mjs depuis maquette/index.html : ne pas retoucher. */\n' + code);
 writeFileSync(path.join(OUT, 'index.html'), page);
 /* l'empreinte des dessins : une mise à jour légère du PC ne les contient pas (voir desktop/main.js) */

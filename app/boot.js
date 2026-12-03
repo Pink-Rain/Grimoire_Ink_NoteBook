@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   window.NB_APP = true;
+  /* pour essayer dans un navigateur : ?demo ouvre les livres d'exemple de la maquette (jamais dans l'app) */
+  window.NB_DEMO = !window.grimoireDesktop && !window.NBAndroid && /[?&]demo\b/.test(location.search);
   /* les données d'un premier lancement : une bibliothèque vide */
   window.nbEmptyDb = function () {
     return { books: [], nodes: [], notes: [], tagTypes: [], presets: [], styles: [], scopeCfg: {}, libStickers: { pc: [], phone: [] } };
@@ -42,7 +44,10 @@
       document.body.appendChild(s);
     });
   }
-  window.NBHost.ready().then(function () { return load('notebook.js'); }).then(function () { return load('ext.js'); }).then(function () { return load('organiser.js'); }).then(function () { return load('regard.js'); }).then(function () { return load('formes.js'); }).then(function () { return load('pages.js'); }).then(function () { return load('modules.js'); }).then(function () { return load('types.js'); }).then(function () { return load('gestes.js'); }).then(function () { return load('telephone.js'); }).catch(function (e) {
+  /* l'ordre compte : chaque fichier peut reprendre ce que les précédents ont posé (0.7.0 : habit.js, sortes.js, puis les écrans) */
+  var FILES = ['notebook.js', 'habit.js', 'sortes.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'gestes.js',
+    'atelier.js', 'reglages.js', 'tableau.js', 'note.js', 'autres.js', 'telephone.js'];
+  FILES.reduce(function (p, f) { return p.then(function () { return load(f); }); }, window.NBHost.ready()).then(function () { window.NB_READY = true; }).catch(function (e) {
     console.error(e);
     document.body.insertAdjacentHTML('beforeend', '<p style="font-family:serif;padding:24px">Ink Notebook n’a pas pu démarrer : ' + String(e.message || e) + '</p>');
   });
