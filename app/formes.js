@@ -224,21 +224,14 @@ function nbUneHTML(m) {
   return n ? `<div class="nbune">${noteHTML(n, { idx: 0, src: nbWhere(n) })}</div>` : nbHint('Touche « choisir » pour choisir la note.');
 }
 function nbUnePickHTML(m, q) {
-  const L = nbLieu(), nq = String(q || '').toLowerCase();
-  const list = nbModBase({ scope: 'livre' }, L).filter(n => !nq || noteText(n).toLowerCase().includes(nq)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)).slice(0, 30);
-  return `<span class="k">La note</span><label class="field ink" data-ink="line"><input data-nbuneq value="${esc(q || '')}" placeholder="Chercher" autocomplete="off"></label>
-    <div class="nbpicks">${list.map(n => `<button class="popt" data-nbune="${n.id}" aria-current="${m.note === n.id}"><span>${esc(nbTitle(n))}</span><small>${esc(nbWhere(n))}</small></button>`).join('') || nbHint('Aucune note.')}</div>`;
+  const L = nbLieu();
+  return `<span class="k">La note</span>${nbFindHTML('note', 'data-nbune', { book: L.b.id, q: q || '', cur: m.note ? [m.note] : [], key: 'nbtbune' })}`;
 }
 document.addEventListener('click', e => {
   let b;
   if ((b = e.target.closest('[data-nbuneopen]'))) { e.stopPropagation(); const m = nbGarde(nbLieu().key).find(x => x.id === b.dataset.nbuneopen); if (!m) return; nbPopOpen(b, nbUnePickHTML(m, '')); nbPop.une = m.id; }
   else if (nbPop && nbPop.une && (b = e.target.closest('[data-nbune]')) && nbPop.el.contains(b)) { e.stopPropagation(); const m = nbGarde(nbLieu().key).find(x => x.id === nbPop.une); if (m) { m.note = b.dataset.nbune; persist(); } nbPopClose(); nbRerender(); }
 }, true);
-document.addEventListener('input', e => {
-  if (!nbPop || !nbPop.une || !e.target.matches('[data-nbuneq]')) return;
-  const m = nbGarde(nbLieu().key).find(x => x.id === nbPop.une), v = e.target.value; if (!m) return;
-  nbPopFill(nbUnePickHTML(m, v)); const i = $('[data-nbuneq]', nbPop.el); if (i) { i.focus(); i.setSelectionRange(v.length, v.length); }
-});
 
 /* le corps d'un module (appelé par nbModBody, organiser.js) */
 function nbModFormBody(m, L) {
@@ -251,55 +244,8 @@ function nbModFormBody(m, L) {
 }
 
 /* ============ les réglages d'un module (en mode « arranger ») ============ */
+/* la phrase du regard d'un module commence ainsi ; la fenêtre des réglages (nbModSetHTML, nbModSetOpen, nbModSetChanged) : tableau.js */
 const nbModLead = (m, L) => 'Les notes ' + ({ livre: 'de tout le livre', tous: 'de tous les livres' }[m.scope] || (L.node ? 'de ce chapitre' : 'du livre'));
-function nbModSetHTML(m, L) {
-  const f = m.forme || 'mosaique', dates = [['cree', 'Créée le'], ['modif', 'Modifiée le'], ...nbLieuTypes(L).filter(t => t.kind === 'date' || t.kind === 'auto').map(t => [t.id, t.name])];
-  const groupT = nbLieuTypes(L).filter(t => NB_GROUPABLE.includes(t.kind)).map(t => [t.id, t.name]);
-  let h = `<span class="k">${esc(nbModTitle(m))}</span>`;
-  if (m.kind === 'notes') {
-    m.regard = m.regard || {};
-    h += `<span class="k2">Où chercher</span>${nbFam([['scope:ici', L.node ? 'Ce chapitre' : 'Ce livre'], ...(L.node ? [['scope:livre', 'Tout le livre']] : []), ['scope:tous', 'Tous les livres']], 'data-nbms', v => v === 'scope:' + (m.scope || 'ici'))}`;
-    h += nbRegardHTML(m.regard, { b: L.b, types: m.scope === 'tous' ? db.tagTypes.filter(t => !t.deleted) : nbLieuTypes(L), here: true }, nbModLead(m, L));
-  }
-  if (m.kind === 'repart') h += `<span class="k2">L’étiquette</span>${groupT.length ? nbFam(groupT.map(([id, nm]) => ['tag:' + id, nm]), 'data-nbms', v => v === 'tag:' + m.tag) : nbHint('Il faut une étiquette Choix, Case, Note ou Échelle.')}`;
-  if (m.kind === 'pages') h += `<span class="k2">Combien</span>${nbFam([3, 6, 10, 20].map(x => ['limite:' + x, String(x)]), 'data-nbms', v => v === 'limite:' + (m.limite || 6))}`;
-  if (NB_MODNOTES.includes(m.kind)) {
-    h += `<span class="k2">Forme</span>${nbFam(NB_FORMES.map(([k, l]) => ['forme:' + k, l]), 'data-nbms', v => v === 'forme:' + f)}`;
-    if (f === 'colonnes') h += `<span class="k2">Une colonne par valeur de</span>${groupT.length ? nbFam(groupT.map(([id, nm]) => ['groupTag:' + id, nm]), 'data-nbms', v => v === 'groupTag:' + m.groupTag) : nbHint('Il faut une étiquette Choix, Case, Note ou Échelle.')}`;
-    if (['calendrier', 'frise', 'pixels'].includes(f)) h += `<span class="k2">La date</span>${nbFam(dates.map(([id, nm]) => ['dateSrc:' + id, nm]), 'data-nbms', v => v === 'dateSrc:' + (m.dateSrc || 'cree'))}`;
-    if (f === 'pixels') h += `<span class="k2">L’encre de chaque jour</span>${nbFam([['pxTag:', 'Le nombre de notes'], ...nbLieuTypes(L).filter(t => (t.kind === 'nombre' && t.opts && t.opts.max != null && t.opts.max !== '') || nbChoixNum(t) || t.kind === 'case').map(t => ['pxTag:' + t.id, t.name])], 'data-nbms', v => v === 'pxTag:' + (m.pxTag || ''))}`;
-    if (!['calendrier', 'pixels', 'nombre'].includes(f)) {
-      const ordre = m.ordre || (m.kind === 'pick' ? 'main' : 'recent');
-      h += `<span class="k2">Ordre</span>${nbFam(NB_ORDRES.filter(([k]) => k !== 'main' || m.kind === 'pick').map(([k, l]) => ['ordre:' + k, l]), 'data-nbms', v => v === 'ordre:' + ordre)}`;
-      if (ordre === 'date') h += nbFam(dates.map(([id, nm]) => ['ordreTag:' + id, nm]), 'data-nbms', v => v === 'ordreTag:' + (m.ordreTag || 'cree'));
-      if (ordre === 'valeur') { const vt = nbLieuTypes(L).filter(t => [...NB_GROUPABLE, 'nombre', 'texte', 'date'].includes(t.kind)); h += vt.length ? nbFam(vt.map(t => ['ordreTag:' + t.id, t.name]), 'data-nbms', v => v === 'ordreTag:' + m.ordreTag) : nbHint('Aucune étiquette ici.'); }
-      const lim = m.limite === undefined ? ({ recent: 8, media: m.all ? null : 8 }[m.kind] ?? null) : m.limite;
-      h += `<span class="k2">Combien</span>${nbFam([['limite:3', '3'], ['limite:5', '5'], ['limite:8', '8'], ['limite:12', '12'], ['limite:', 'Toutes']], 'data-nbms', v => v === 'limite:' + (lim || ''))}`;
-    }
-  }
-  return h;
-}
-function nbModSetOpen(anchor, m) {
-  const L = nbLieu(); nbPopOpen(anchor, ''); nbPop.modset = m.id; nbPop.edit = null;
-  if (m.kind === 'notes') { m.regard = m.regard || {}; nbRegardBind(m.regard, () => nbModSetChanged(m)); }
-  nbPopFill(nbModSetHTML(m, L));
-}
-function nbModSetChanged(m) {
-  persist(); nbRerender();
-  const a = $(`[data-nbmset="${m.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
-  if (nbPop) { if (m.kind === 'notes') nbRegardBind(m.regard, () => nbModSetChanged(m)); nbPopFill(nbModSetHTML(m, nbLieu())); }
-}
-document.addEventListener('click', e => {
-  let b;
-  if ((b = e.target.closest('[data-nbmset]'))) { e.stopPropagation(); const m = nbGarde(nbLieu().key).find(x => x.id === b.dataset.nbmset); if (m) nbModSetOpen(b, m); return; }
-  if (!nbPop || !nbPop.modset || !(b = e.target.closest('[data-nbms]')) || !nbPop.el.contains(b)) return;
-  e.stopPropagation();
-  const m = nbGarde(nbLieu().key).find(x => x.id === nbPop.modset); if (!m) return;
-  const s = b.dataset.nbms, i = s.indexOf(':'), k = s.slice(0, i), v = s.slice(i + 1);
-  m[k] = k === 'limite' ? (v === '' ? null : +v) : (v === '' ? null : v);
-  if (k === 'ordre') m.ordreTag = null;
-  nbModSetChanged(m);
-}, true);
 
 /* ============ le tableau de bord : une vraie mosaïque (chaque module se pose là où la colonne est la plus courte) ============ */
 let nbPackRAF = 0;

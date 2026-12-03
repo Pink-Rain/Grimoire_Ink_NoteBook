@@ -148,7 +148,7 @@ document.addEventListener('click', e => {
   if (o) { setTimeout(() => nbSelCloseAll(), 0); return; }   /* le geste de la ligne suit son cours (l'attribut) */
   if (!(e.target.closest && e.target.closest('.nbselist'))) nbSelCloseAll();
 }, true);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.nbselist:not([hidden])')) { nbSelCloseAll(); e.stopPropagation(); } }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('.nbselist:not([hidden])')) { nbSelCloseAll(); e.stopImmediatePropagation(); } }, true);
 window.addEventListener('scroll', e => { if (!(e.target.closest && e.target.closest('.nbselist'))) nbSelCloseAll(); }, true);
 window.addEventListener('resize', () => nbSelCloseAll());
 
@@ -236,7 +236,7 @@ function nbFindRows(sorte, attr, o = {}) {
   rows = rows.slice(0, max);
   if (!rows.length) return `<p class="hint nbfindvide">${q ? 'Rien trouvé.' : sorte === 'page' ? 'Pas encore de page.' : 'Pas encore de note.'}</p>`;
   const hl = s => { if (!q) return esc(s); const i = norm(s).indexOf(q); return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<u>' + esc(s.slice(i, i + q.length)) + '</u>' + esc(s.slice(i + q.length)); };
-  return (q ? '' : `<span class="k2 nbfindk">${sorte === 'page' ? 'Les dernières modifiées' : 'Les dernières modifiées'}</span>`) + rows.map(r => `<button type="button" class="nbfindr${cur.has(r.id) ? ' on' : ''}" ${attr}="${esc(r.id)}"><span class="t">${hl(r.t)}</span><span class="w">${esc(r.w)}</span>${cur.has(r.id) ? '<i class="nbdot"></i>' : ''}</button>`).join('');
+  return `<span class="k2 nbfindk">${q ? (sorte === 'page' ? 'Pages' : 'Notes') : 'Les dernières modifiées'}</span>` + rows.map(r => `<button type="button" class="nbfindr${cur.has(r.id) ? ' on' : ''}" ${attr}="${esc(r.id)}"><span class="t">${hl(r.t)}</span><span class="w">${esc(r.w)}</span>${cur.has(r.id) ? '<i class="nbdot"></i>' : ''}</button>`).join('');
 }
 function nbFindHTML(sorte, attr, o = {}) {
   const key = o.key || attr;
@@ -269,7 +269,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-habit">
 .nbi svg { width: 13px; height: 13px; display: block; overflow: visible; }
 .nbi:hover, .nbi:focus-visible { opacity: .85; }
 #nbibulle { position: fixed; z-index: 400; max-width: min(280px, calc(100vw - 20px)); padding: 8px 11px; border-radius: 7px; font-family: var(--f-text); font-size: 13.5px; line-height: 1.35; box-shadow: 0 6px 22px rgba(0,0,0,.28); border: 1px solid var(--ink-18); pointer-events: none; }
-#nbibulle.surface { background: color-mix(in srgb, var(--paper) 92%, var(--ink)); }
+#nbibulle.surface { background: color-mix(in srgb, var(--paper) 92%, var(--ink)); color: var(--ink); font-style: italic; }
+/* hors de #app (la bulle, les listes posées dans body) : le thème suit la classe recopiée */
+.surface.t-papier { --paper: var(--white); --ink: var(--black); } .surface.t-nuit { --paper: var(--black); --ink: var(--white); } .surface.t-cafe { --paper: var(--beige); --ink: var(--espresso); }
 .nbsel { position: relative; display: inline-flex; vertical-align: middle; }
 .nbselb { display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; border-radius: 5px; background: color-mix(in srgb, currentColor 8%, transparent); font-size: 14px; white-space: nowrap; line-height: 1.3; }
 .nbselb > svg:not(.nbchev) { flex: none; }
@@ -346,5 +348,5 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-habit">
 </style>`);
 document.head.insertAdjacentHTML('beforeend', `<style id="nb-habit2">
 #app .nbchip2 > button, .nbsub .nbchip2 > button, .nbselist .nbchip2 > button { padding: 0; min-height: 0; min-width: 0; background: none; border: 0; }
-#app .nbchip2 > button.x { padding: 2px 1px; }
+#app .nbchip2 > button.x { padding: 2px 1px; width: auto; height: auto; display: inline; }
 </style>`);

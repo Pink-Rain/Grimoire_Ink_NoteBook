@@ -93,8 +93,9 @@ function nbBougeHTML(m, L) {
 
 /* ============ le filtre (un module) ============ */
 function nbFiltreHTML(m, L) {
-  if (!nbReadyR(m.regard)) return '<p class="hint">Écris sa phrase dans les réglages du module (en arrangeant).</p>';
-  return `<div class="nbfiltrem"><p class="nbphrase">${esc(nbPhraseR('Les notes', m.regard))}</p><button class="famb" data-nbfiltre="${m.id}" aria-current="${!!m.actif}">${m.actif ? 'Ne plus filtrer' : 'Filtrer le tableau de bord'}</button></div>`;
+  if (!nbReadyR(m.regard)) return '<p class="hint">Choisis ce qu’il garde dans les réglages du module (en arrangeant).</p>';
+  /* sa phrase est dans le ⓘ à côté du titre du module (tableau.js) */
+  return `<div class="nbfiltrem"><button class="famb" data-nbfiltre="${m.id}" aria-current="${!!m.actif}">${m.actif ? 'Ne plus filtrer' : 'Filtrer le tableau de bord'}</button></div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-nbfiltre]'); if (!b) return; e.stopPropagation(); const m = nbGarde(nbLieu().key).find(x => x.id === b.dataset.nbfiltre); if (m) { m.actif = !m.actif; persist(); nbRerender(); } }, true);
 /* tous les modules se resserrent sur les filtres actifs */
@@ -129,46 +130,8 @@ nbModTitle = function (m) {
   return nbTitle0(m);
 };
 
-/* ============ les réglages : regard des nouveaux modules, style, taille, résumé, matin et soir ============ */
+/* ============ les réglages d'un module : la fenêtre est dans tableau.js ============ */
 const NB_REGARD_MODS = ['notes', 'filtre', 'pioche'];
-const nbSet0 = nbModSetHTML;
-nbModSetHTML = function (m, L) {
-  let h;
-  if (NB_REGARD_MODS.includes(m.kind) && m.kind !== 'notes') {
-    m.regard = m.regard || {};
-    h = `<span class="k">${esc(nbModTitle(m))}</span><span class="k2">Où chercher</span>${nbFam([['scope:ici', L.node ? 'Ce chapitre' : 'Ce livre'], ...(L.node ? [['scope:livre', 'Tout le livre']] : []), ['scope:tous', 'Tous les livres']], 'data-nbms', v => v === 'scope:' + (m.scope || 'ici'))}`;
-    h += nbRegardHTML(m.regard, { b: L.b, types: m.scope === 'tous' ? db.tagTypes.filter(t => !t.deleted) : nbLieuTypes(L), here: true }, nbModLead(m, L));
-    if (m.kind === 'pioche') h += `<span class="k2">Combien chaque jour</span>${nbFam([['nb:1', 'Une'], ['nb:2', 'Deux'], ['nb:3', 'Trois']], 'data-nbms', v => v === 'nb:' + (m.nb || 1))}`;
-  } else h = nbSet0(m, L);
-  const L2 = L, styles = (db.styles || []).filter(s => !s.deleted && s.bookId === L2.b.id), others = nbGarde(L2.key).filter(x => x.id !== m.id && !x.soir);
-  h += `<span class="k">L’allure</span>`;
-  /* l'allure d'un module, comme celle d'une note : un contour, un fond, des autocollants ; chacun au choix, ou rien */
-  const lk = m.look || {}, fams = [['frequents', 'Les plus utilisés'], ...Object.entries(ENC_M.familles_autocollants)], fam = (nbPop && nbPop.stkFam) || 'frequents';
-  h += `<span class="k2">Contour</span>${nbFam([['contour:', 'Aucun'], ...Object.entries(CONTOURS).map(([k, l]) => ['contour:' + k, l])], 'data-nbmlook', v => v === 'contour:' + (lk.contour || ''))}
-    <span class="k2">Fond</span>${nbFam([['fond:', 'Aucun'], ...Object.entries(FONDS).filter(([k]) => !['aucun', 'ecolier', 'ecolier-plume'].includes(k)).map(([k, l]) => ['fond:' + k, l])], 'data-nbmlook', v => v === 'fond:' + (lk.fond && lk.fond !== 'aucun' ? lk.fond : ''))}
-    <span class="k2">Autocollants${(m.stickers || []).length ? ` · ${m.stickers.length} posé${m.stickers.length > 1 ? 's' : ''} <button class="tlink" data-nbmstkclr>les retirer</button>` : ''}</span>
-    <div class="famrow">${fams.map(([k, l]) => `<button class="famb" data-nbmstkfam="${k}" aria-current="${fam === k}">${esc(l)}</button>`).join('')}</div><div class="stkgrid nbmstkgrid">${stickerRowHTML('', fam, 'data-nbmstkadd')}</div>`;
-  if (styles.length) h += `<span class="k2">Ou reprendre un style de l’Atelier</span>${nbFam(styles.map(s => ['style:' + s.id, s.name]), 'data-nbmlook', v => false)}`;
-  if (['recent', 'fav', 'type', 'media', 'tag', 'pick', 'notes', 'une', 'pioche'].includes(m.kind)) {
-    h += `<span class="k2">Taille des notes</span>${nbFam([['taille:', 'Normale'], ['taille:petite', 'Petite'], ['taille:mini', 'Toute petite']], 'data-nbms', v => v === 'taille:' + (m.taille || ''))}`;
-    if (m.kind !== 'une' && m.kind !== 'pioche') h += `<span class="k2">Ligne de résumé</span><div class="famrow">${nbLieuTypes(L2).map(t => `<button class="famb" data-nbmres="${t.id}" aria-current="${(m.resume || []).includes(t.id)}">${esc(t.name)}</button>`).join('') || '<span class="hint">Aucune étiquette ici.</span>'}</div>`;
-  }
-  if (others.length) {
-    h += `<span class="k2">Le soir, montrer à la place</span>${nbFam([['soir:', 'Rien'], ...others.map(x => ['soir:' + x.id, nbModTitle(x)])], 'data-nbms', v => v === 'soir:' + (m.soir || ''))}`;
-    if (m.soir) h += `<span class="k2">Le soir commence à</span>${nbFam([16, 17, 18, 19, 20, 21].map(x => ['soirH:' + x, x + ' h']), 'data-nbms', v => v === 'soirH:' + (m.soirH || 18))}`;
-  }
-  return h;
-};
-document.addEventListener('click', e => {
-  const b = e.target.closest('[data-nbmres]'); if (!b || !nbPop || !nbPop.modset) return;
-  e.stopPropagation(); const m = nbGarde(nbLieu().key).find(x => x.id === nbPop.modset); if (!m) return;
-  const id = b.dataset.nbmres, r = m.resume || []; m.resume = r.includes(id) ? r.filter(x => x !== id) : [...r, id].slice(-3); nbModSetChanged(m);
-}, true);
-/* le réglage soirH est un nombre ; les modules à regard reçoivent leur phrase */
-const nbSetOpen0 = nbModSetOpen;
-nbModSetOpen = function (anchor, m) { if (NB_REGARD_MODS.includes(m.kind) && m.kind !== 'notes') { const L = nbLieu(); nbPopOpen(anchor, ''); nbPop.modset = m.id; nbPop.edit = null; m.regard = m.regard || {}; nbRegardBind(m.regard, () => nbModSetChanged(m)); nbPopFill(nbModSetHTML(m, L)); return; } nbSetOpen0(anchor, m); };
-const nbSetChanged0 = nbModSetChanged;
-nbModSetChanged = function (m) { if (m.soirH != null) m.soirH = +m.soirH; if (m.nb != null) m.nb = +m.nb; if (NB_REGARD_MODS.includes(m.kind) && m.kind !== 'notes') { persist(); nbRerender(); const a = $(`[data-nbmset="${m.id}"]`, view); if (a && nbPop) nbPop.anchor = a; if (nbPop) { nbRegardBind(m.regard, () => nbModSetChanged(m)); nbPopFill(nbModSetHTML(m, nbLieu())); } return; } nbSetChanged0(m); };
 
 /* ============ matin et soir : le soir, un module prend la place d'un autre ============ */
 function nbModsVisibles(mods) {

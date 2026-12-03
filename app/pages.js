@@ -1,5 +1,5 @@
 /* Grimoire Ink Notebook — les pages (chargé après formes.js).
-   - Réglages d'une page (pop-up en trois onglets : Affichage, Notes, Page), dans page.vue :
+   - Réglages d'une page (0.7.0 : une fenêtre en quatre onglets Règle · Visuel · Notes · Page, nbPageSetOpen), dans page.vue :
      forme ('mosaique' | 'calendrier' | 'tableau' | 'frise' | 'table'), groupe { par, pres: 'inter' | 'onglets' | 'deux', par2 },
      ordre, ordreTag, montrer, plus, resume [types], dateSrc, nouv, modele { type, preset }, arrivee { dater, cocher, fav, style },
      main (lever la main dans le menu), voisines, repos { mois, garde } ; et page.etat ('terminee' | 'repos') pour pages et chapitres ;
@@ -59,80 +59,183 @@ function nbResumeHTML(ns, tags, seed, sansCompte) {
   return `<div class="nbresume">${esc(parts.join(' · '))}${bar}</div>`;
 }
 
-/* ============ les Réglages d'une page ============ */
+/* ============ les Réglages d'une page (0.7.0, planches P-D… et P-E…) ============
+   Une seule fenêtre « Réglages de « nom » », quatre onglets dessinés : Règle · Visuel · Notes · Page. On l'ouvre par le bouton
+   des réglages de la page, ou par la roue du sommaire de l'Atelier : nbPageSetOpen(ancre, nœud, onglet). Pour un chapitre,
+   ses réglages à lui (l'État), dans la même allure. L'onglet Règle est nbRuleHTML (regard.js). */
 const NB_PFORMES = [['mosaique', 'Mosaïque'], ['calendrier', 'Calendrier'], ['tableau', 'Tableau'], ['frise', 'Frise'], ['table', 'Table blanche']];
+/* les formes en petits dessins (sans les mots, le nom au survol) */
+const NB_PFORME_SVG = {
+  mosaique: '<path d="M2.2 3.0 L11.1 2.9 L11.3 10.9 L2.2 10.9 L2.0 3.4"/><path d="M13.3 2.8 L22.0 2.7 L22.0 15.0 L12.9 15.3 L13.0 3.4"/><path d="M24.0 3.1 L33.2 3.1 L32.7 9.1 L24.0 8.9 L24.0 3.4"/><path d="M2.0 12.9 L11.2 12.8 L10.9 22.2 L1.8 22.1 L2.0 13.4"/><path d="M13.0 17.0 L22.1 16.9 L22.3 22.2 L12.7 22.0 L13.0 17.4"/><path d="M24.0 11.1 L33.2 11.2 L33.0 22.2 L23.8 21.8 L24.0 11.4"/>',
+  calendrier: '<path d="M2.2 3.8 L9.8 3.9 L17.3 3.9 L25.4 4.3 L33.0 4.3 L33.2 13.1 L33.0 22.3 L25.4 22.1 L17.3 21.9 L9.8 21.8 L1.9 22.0 L1.9 13.4 L2.0 4.4"/><path d="M9.8 1.1 L10.0 6.2" stroke-width="1.3"/><path d="M25.2 1.3 L25.0 6.2" stroke-width="1.3"/><path d="M1.9 9.1 L10.0 9.1 L17.4 8.8 L25.3 8.8 L33.0 9.0"/>'
+    + [7, 12.5, 18, 23.5, 29].map(x => [12.8, 16.4, 20].map(y => `<circle cx="${x}" cy="${y}" r=".9" fill="currentColor" stroke="none" opacity=".8"/>`).join('')).join(''),
+  tableau: '<path d="M1.9 2.4 L9.5 2.4 L17.4 2.4 L25.5 2.7 L32.8 2.7 L32.7 12.0 L32.9 21.4 L25.5 21.6 L17.2 21.4 L9.8 21.6 L1.8 21.4 L2.0 12.1 L2.0 2.9"/><rect x="2.6" y="3.1" width="29.8" height="3.4" rx=".5" fill="currentColor" stroke="none" opacity=".85"/><path d="M1.8 11.3 L9.5 11.6 L17.3 11.6 L25.2 11.5 L33.0 11.5" stroke-width=".8"/><path d="M2.1 16.6 L9.9 16.5 L17.6 16.4 L25.0 16.4 L33.0 16.5" stroke-width=".8"/><path d="M14.6 2.5 L14.6 12.2 L14.5 21.5" stroke-width=".8"/><path d="M24.0 2.3 L24.1 12.1 L24.0 21.5" stroke-width=".8"/>',
+  frise: '<path d="M1.0 12.4 L9.0 12.7 L17.7 12.6 L25.6 12.6 L34.0 12.5" stroke-width="1.1"/><path d="M5.8 10.5 L6.0 14.5"/><path d="M17.6 10.4 L17.5 14.5"/><path d="M29.2 10.3 L29.0 14.5"/><path d="M2.9 1.7 L10.7 1.8 L10.9 7.1 L2.8 7.1 L3.0 2.4"/><path d="M13.8 16.7 L22.1 16.9 L21.9 22.0 L14.0 22.0 L14.0 17.4"/><path d="M25.3 2.3 L33.0 1.8 L32.9 7.3 L25.0 6.8 L25.0 2.4"/>',
+  table: '<path d="M1.0 1.4 L9.3 1.4 L17.6 1.7 L25.8 1.7 L34.2 1.3 L34.3 8.8 L33.8 15.7 L33.8 22.5 L25.9 22.5 L17.4 22.8 L9.5 22.3 L0.8 22.3 L1.1 12.3 L1.0 1.9" stroke-width=".8" opacity=".45"/><g transform="rotate(-6 10.5 9.5)"><path d="M4.7 4.8 L15.7 4.8 L16.0 14.3 L5.0 14.0 L5.0 5.4" fill="var(--paper)"/></g><g transform="rotate(7 17.5 14.0)"><path d="M11.8 9.4 L23.2 9.3 L23.0 18.2 L12.0 18.5 L12.0 9.9" fill="var(--paper)"/></g><g transform="rotate(-3 27.0 7.5)"><path d="M23.0 4.1 L31.2 4.1 L30.7 10.9 L23.0 11.2 L23.0 4.4" fill="var(--paper)"/></g>',
+};
+const nbPFormeSVG = k => `<svg viewBox="0 0 35 24" width="35" height="24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NB_PFORME_SVG[k] || ''}</svg>`;
+/* l'icône d'un type de note (le menu « Le + crée ») : le Texte en trois lignes, les autres celle de leur famille */
+function nbPTypeIcon(k) {
+  if (!k || k === 'text') return '<svg class="nbpgic" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.8 5.5 C3.6 5.6 6.1 6.2 7.7 6.4 C9.4 6.5 11 6.5 12.7 6.4 C14.3 6.3 16.8 5.9 17.6 5.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".9"/><path d="M2.8 9.5 C3.6 9.5 6.1 9.5 7.7 9.6 C9.4 9.6 11 9.7 12.7 9.8 C14.3 9.9 16.8 10.3 17.6 10.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".9"/><path d="M2.8 13.5 C3.3 13.6 5 14.1 6.1 14.3 C7.2 14.4 8.3 14.4 9.3 14.3 C10.4 14.2 12.1 13.8 12.6 13.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity=".9"/></svg>';
+  const c = (typeof CATS !== 'undefined' ? CATS : []).find(x => (x[2] || []).includes(k));
+  return c && typeof catIcon === 'function' ? catIcon(c[0], 'nbpgic') : '';
+}
+/* les dates qu'une page sait lire : Créée le, Modifiée le, puis les étiquettes Moment et les Automatiques */
+const nbPDates = at => [['cree', 'Créée le'], ['modif', 'Modifiée le'], ...at.filter(t => t.kind === 'date' || t.kind === 'auto').map(t => [t.id, t.name])];
+const NB_PGTABS = [['regle', 'Règle'], ['vue', 'Visuel'], ['notes', 'Notes'], ['page', 'Page']];
 function nbPageSetHTML(pg) {
-  const v = pg.vue || {}, tab = (nbPop && nbPop.pgtab) || 'aff', at = nbTypesAt(pg), f = v.forme || 'mosaique';
-  const fam = (rows, path, cur) => nbFam(rows.map(([x, l]) => [path + ':' + x, l]), 'data-nbpv', s => s === path + ':' + (cur == null ? '' : cur));
-  const dates = [['cree', 'Créée le'], ['modif', 'Modifiée le'], ...at.filter(t => t.kind === 'date' || t.kind === 'auto').map(t => [t.id, t.name])];
-  let h = `<span class="k">Réglages de « ${esc(pg.title || 'Page sans nom')} »</span><nav class="nbptabs">${[['aff', 'Affichage'], ['notes', 'Notes'], ['page', 'Page']].map(([k, l]) => `<button data-nbptab="${k}" aria-current="${tab === k}">${l}</button>`).join('')}</nav>`;
-  if (tab === 'aff') {
-    h += `<span class="k2">Forme</span>${fam(NB_PFORMES, 'forme', f)}`;
-    if (f === 'mosaique') {
-      const g = v.groupe || {}, gp = [['', 'Rien'], ...at.filter(t => NB_GROUPABLE.includes(t.kind)).map(t => [t.id, t.name]), ['type', 'Le type de note'], ...dates.map(([id, nm]) => ['mois-' + id, 'Le mois (' + nm + ')'])];
-      h += `<span class="k2">Grouper par</span>${fam(gp, 'groupe.par', g.par || '')}`;
-      if (g.par) {
-        h += `<span class="k2">En</span>${fam([['inter', 'Intercalaires'], ['onglets', 'Onglets'], ['deux', 'Onglets, puis intercalaires']], 'groupe.pres', g.pres || 'inter')}`;
-        if (g.pres === 'deux') h += `<span class="k2">Les intercalaires par</span>${fam(gp.filter(([x]) => x && x !== g.par), 'groupe.par2', g.par2 || '')}`;
+  const tab = (nbPop && nbPop.pgtab) || 'regle';
+  const titre = `Réglages de « ${pg.title || (pg.kind === 'page' ? 'Page sans nom' : 'Chapitre sans nom')} »`;
+  if (pg.kind !== 'page') return nbWinHTML(titre, '', nbTabs('data-nbptab', [['chap', 'Chapitre']], 'chap'), nbChapSetBody(pg));
+  const body = tab === 'regle' ? nbRuleHTML(pg) : tab === 'vue' ? nbPageVueBody(pg) : tab === 'notes' ? nbPageNotesBody(pg) : nbPagePageBody(pg);
+  return nbWinHTML(titre, '', nbTabs('data-nbptab', NB_PGTABS, tab), body);
+}
+const nbPFam = (rows, path, cur) => nbFam(rows.map(([x, l]) => [path + ':' + x, l]), 'data-nbpv', s => s === path + ':' + (cur == null ? '' : cur));
+const nbPSel = (rows, path, cur, o) => nbSel('data-nbpv', rows.map(([x, l, ic]) => [path + ':' + x, l, ic]), path + ':' + (cur == null ? '' : cur), o);
+/* Visuel : la forme, puis seulement ses réglages */
+function nbPageVueBody(pg) {
+  const v = pg.vue || {}, at = nbTypesAt(pg), f = v.forme || 'mosaique', dates = nbPDates(at);
+  let h = nbRgField('Forme', `<div class="nbpformes">${NB_PFORMES.map(([k, l]) => `<button type="button" class="nbpforme${k === f ? ' on' : ''}" data-nbpv="forme:${k}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${k === f}">${nbPFormeSVG(k)}<i></i></button>`).join('')}</div>`);
+  if (f === 'mosaique') {
+    const g = v.groupe || {}, par = g.par || '', tags = at.filter(t => NB_GROUPABLE.includes(t.kind));
+    const gk = !par ? '' : par === 'type' ? 'type' : par.startsWith('mois-') ? 'mois' : 'tag';
+    let gh = nbSel('data-nbpgpar', [['', 'Rien'], ...(tags.length || gk === 'tag' ? [['tag', 'Une étiquette']] : []), ['type', 'Le type de note'], ['mois', 'Le mois']], gk);
+    if (gk === 'tag') gh += nbPSel(tags.map(t => [t.id, t.name]), 'groupe.par', par);
+    if (gk === 'mois') gh += nbPSel(dates.map(([id, nm]) => ['mois-' + id, nm]), 'groupe.par', par);
+    h += nbRgField('Grouper par', `<div class="nbline">${gh}</div>`);
+    if (par) {
+      h += nbRgField('En', nbPFam([['inter', 'Intercalaires'], ['onglets', 'Onglets'], ['deux', 'Onglets, puis intercalaires']], 'groupe.pres', g.pres || 'inter'));
+      if (g.pres === 'deux') {
+        const gp = [...tags.map(t => [t.id, t.name]), ['type', 'Le type de note'], ...dates.map(([id, nm]) => ['mois-' + id, 'Le mois (' + nm + ')'])].filter(([x]) => x !== par);
+        h += nbRgField('Les intercalaires par', nbPSel([['', 'Rien'], ...gp], 'groupe.par2', g.par2 || ''));
       }
     }
-    if (f === 'calendrier' || f === 'frise') h += `<span class="k2">La date</span>${fam(dates, 'dateSrc', v.dateSrc || (f === 'calendrier' && dates[2] ? dates[2][0] : 'cree'))}`;
-    if (f === 'calendrier' && !(typeById(v.dateSrc || (dates[2] || [])[0]) || {}).kind) h += `<p class="hint">Avec une étiquette Date, on glisse une note d’un jour à l’autre pour changer sa date.</p>`;
-    if (!['calendrier', 'table'].includes(f)) {
-      const ordre = v.ordre || 'main';
-      h += `<span class="k2">Ordre des notes</span>${fam(NB_ORDRES, 'ordre', ordre)}`;
-      if (ordre === 'date') h += fam(dates, 'ordreTag', v.ordreTag || 'cree');
-      if (ordre === 'valeur') { const vt = at.filter(t => [...NB_GROUPABLE, 'nombre', 'texte', 'date'].includes(t.kind)); h += vt.length ? fam(vt.map(t => [t.id, t.name]), 'ordreTag', v.ordreTag) : '<p class="hint">Aucune étiquette ici.</p>'; }
-    }
-    if (f === 'mosaique') {
-      h += `<span class="k2">Montrer d’abord</span>${fam([['', 'Toutes'], ['5', '5 notes'], ['10', '10'], ['20', '20'], ['50', '50']], 'montrer', v.montrer || '')}`;
-      if (v.montrer) h += `<span class="k2">Le bouton en ajoute</span>${fam([['10', '10'], ['20', '20'], ['50', '50'], ['0', 'Toutes']], 'plus', v.plus ?? 20)}`;
-    }
-    h += `<span class="k2">Ligne de résumé (jusqu’à trois étiquettes)</span><div class="famrow">${at.map(t => `<button class="famb" data-nbpres="${t.id}" aria-current="${(v.resume || []).includes(t.id)}">${esc(t.name)}</button>`).join('') || '<span class="hint">Aucune étiquette ici.</span>'}</div>`;
-  } else if (tab === 'notes') {
-    if ((v.ordre || 'main') === 'main') h += `<span class="k2">Les nouvelles notes</span>${fam([['fin', 'À la fin'], ['debut', 'Au début']], 'nouv', v.nouv || 'fin')}`;
-    const m = v.modele || {}, presets = (db.presets || []).filter(p => !p.deleted && (!p.bookId || p.bookId === pg.bookId));
-    h += `<span class="k2">Le + crée</span>${fam([['', 'Un Texte (comme partout)'], ...GENRES], 'modele.type', m.type || '')}`;
-    if (presets.length) h += `<span class="k2">Avec le preset</span>${fam([['', 'Aucun'], ...presets.map(p => [p.id, p.name])], 'modele.preset', m.preset || '')}`;
-    const a = v.arrivee || {}, styles = (db.styles || []).filter(s => !s.deleted && s.bookId === pg.bookId);
-    h += `<span class="k">Quand une note arrive ici</span><span class="k2">La dater du jour</span>${fam([['', 'Non'], ...at.filter(t => t.kind === 'date').map(t => [t.id, t.name])], 'arrivee.dater', a.dater || '')}
-      <span class="k2">La cocher</span>${fam([['', 'Non'], ...at.filter(t => t.kind === 'case').map(t => [t.id, t.name])], 'arrivee.cocher', a.cocher || '')}
-      <span class="k2">La rendre favorite</span>${fam([['', 'Non'], ['1', 'Oui']], 'arrivee.fav', a.fav ? '1' : '')}
-      ${styles.length ? `<span class="k2">Lui donner le style</span>${fam([['', 'Non'], ...styles.map(s => [s.id, s.name])], 'arrivee.style', a.style || '')}` : ''}`;
-  } else {
-    h += `<span class="k2">État</span>${fam([['', 'En cours'], ['terminee', 'Terminée'], ['repos', 'Au repos']], '@etat', pg.etat || '')}<p class="hint">Terminée : pâle dans le menu. Au repos : retirée du menu, gardée dans le sommaire.</p>
-      <span class="k2">Lever la main dans le menu</span>${fam([['', 'Non'], ['1', 'Oui']], 'main', v.main ? '1' : '')}<p class="hint">Un point d’encre à côté de la page quand une note tombe aujourd’hui, ou revient.</p>
-      <span class="k2">Les pages voisines, en bas</span>${fam([['', 'Non'], ['1', 'Oui']], 'voisines', v.voisines ? '1' : '')}
-      <span class="k2">Page de repos</span>${fam([['', 'Non'], ['1', '1 mois'], ['3', '3 mois'], ['6', '6 mois'], ['12', '1 an']], 'repos.mois', (v.repos || {}).mois || '')}`;
-    if (v.repos && v.repos.mois) h += `<p class="hint">Les notes du livre pas touchées depuis ce temps glissent ici ; une note qu’on touche revient d’où elle venait.</p><span class="k2">Protégées par la case</span>${fam([['', 'Aucune'], ...at.filter(t => t.kind === 'case').map(t => [t.id, t.name])], 'repos.garde', v.repos.garde || '')}`;
-    h += `<span class="k2">Lire</span><div class="famrow"><button class="famb" data-nbone="${pg.id}">Une note à la fois →</button></div>`;
   }
+  const dsrc = v.dateSrc || (f === 'calendrier' && dates[2] ? dates[2][0] : 'cree');
+  if (f === 'calendrier' || f === 'frise') h += nbRgField('La date', nbPSel(dates, 'dateSrc', dsrc), f === 'calendrier' && !(typeById(dsrc) || {}).kind ? 'Avec une étiquette Moment, on glisse une note d’un jour à l’autre pour changer sa date.' : '');
+  if (f !== 'calendrier') {
+    const ordre = v.ordre || 'main';
+    let oh = nbPSel(NB_ORDRES, 'ordre', ordre);
+    if (ordre === 'date') oh += nbPSel(dates, 'ordreTag', v.ordreTag || 'cree');
+    if (ordre === 'valeur') { const vt = nbPValTags(at); oh += vt.length ? nbPSel(vt.map(t => [t.id, t.name]), 'ordreTag', v.ordreTag || vt[0].id) : '<span class="hint">Aucune étiquette ici.</span>'; }
+    h += nbRgField('Ordre des notes', `<div class="nbline">${oh}</div>`);
+  }
+  if (f === 'mosaique') {
+    h += nbRgField('Montrer d’abord', `<div class="nbline nbpmontrer"><div class="famrow"><button class="famb" data-nbpv="montrer:" aria-current="${!v.montrer}">Toutes</button></div><span class="nbou">ou</span><input class="nbnum" data-nbpmontrer type="number" min="1" step="1" inputmode="numeric" placeholder="20" value="${v.montrer || ''}" aria-label="Combien de notes d’abord"></div>`);
+    if (v.montrer) h += nbRgField('Le bouton en ajoute', nbPFam([['10', '10'], ['20', '20'], ['50', '50'], ['0', 'Toutes']], 'plus', v.plus ?? 20));
+  }
+  const res = (v.resume || []).map(typeById).filter(t => t && !t.deleted), rest = at.filter(t => !res.includes(t));
+  let ch = nbChipsHTML(res.map(t => [t.id, t.name]), 'data-nbpresdel', '');
+  if (res.length < 3 && rest.length) ch = ch.replace(/<\/div>$/, `<span class="nbsel nbpplus"><button type="button" class="nbselb nbplus2" aria-haspopup="listbox" aria-expanded="false" aria-label="Ajouter une étiquette" title="Ajouter une étiquette">+</button><span class="nbselist surface" role="listbox" hidden>${rest.map(t => `<button type="button" class="nbselo" role="option" data-nbpresadd="${esc(t.id)}" aria-current="false"><span>${esc(t.name)}</span></button>`).join('')}</span></span></div>`);
+  h += nbRgField('Ligne de résumé', ch, 'Sous le titre de la page, une ligne qui résume ses notes : jusqu’à trois étiquettes.');
   return h;
+}
+const nbPValTags = at => at.filter(t => [...NB_GROUPABLE, 'nombre', 'texte', 'date'].includes(t.kind));
+/* Notes : le + de la page, les nouvelles notes, ce qui arrive à une note qui arrive ici */
+function nbPageNotesBody(pg) {
+  const v = pg.vue || {}, at = nbTypesAt(pg), m = v.modele || {};
+  let h = '';
+  if ((v.ordre || 'main') === 'main') h += nbRgField('Les nouvelles notes', nbPFam([['fin', 'À la fin'], ['debut', 'Au début']], 'nouv', v.nouv || 'fin'));
+  h += nbRgField('Le + crée', nbPSel([['', 'Texte (comme partout)', nbPTypeIcon('text')], ...GENRES.filter(([k]) => k !== 'text').map(([k, l]) => [k, l, nbPTypeIcon(k)])], 'modele.type', m.type || ''));
+  const presets = (db.presets || []).filter(p => !p.deleted && (!p.bookId || p.bookId === pg.bookId));
+  if (presets.length) h += nbRgField('Avec le preset', nbPSel([['', 'Aucun'], ...presets.map(p => [p.id, p.name])], 'modele.preset', m.preset || ''));
+  const a = v.arrivee || {}, styles = (db.styles || []).filter(s => !s.deleted && s.bookId === pg.bookId);
+  const dts = at.filter(t => t.kind === 'date' && !['periode', 'emploi'].includes((t.opts || {}).genre)), cks = at.filter(t => t.kind === 'case');
+  /* une case ; s'il y a plusieurs étiquettes possibles, ses mots deviennent un menu pour choisir l'étiquette (P-E3b) */
+  const chk = (key, list, cur, mot) => {
+    if (!list.length) return '';
+    const on = !!cur && list.some(t => t.id === cur), id = on ? cur : list[0].id;
+    if (list.length === 1) return nbChk(`data-nbpchk="${key}:${esc(id)}"`, on, mot);
+    return `<span class="nbpchkm">${nbChk(`data-nbpchk="${key}:${esc(id)}"`, on, '')}${nbPSel(list.map(t => [t.id, t.name]), key, id, { label: mot, cls: 'nbpsmall' })}</span>`;
+  };
+  h += `<div class="nbfield nbparr"><span class="k2">Quand une note arrive ici</span><div class="nbparrin"><div class="nbchkrow">${chk('arrivee.dater', dts, a.dater, 'dater du jour')}${chk('arrivee.cocher', cks, a.cocher, 'cocher')}${nbChk('data-nbpchk="arrivee.fav:1"', !!a.fav, 'favorite')}</div>
+    ${styles.length ? nbRgField('Lui donner le style', nbPFam([['', 'Non'], ...styles.map(s => [s.id, s.name])], 'arrivee.style', a.style || '')) : ''}</div></div>`;
+  return h;
+}
+/* Page : l'État, lever la main, les pages voisines, la page de repos, lire */
+function nbPagePageBody(pg) {
+  const v = pg.vue || {}, at = nbTypesAt(pg), R = v.repos || {};
+  let h = nbRgField('État', nbPFam([['', 'En cours'], ['terminee', 'Terminée'], ['repos', 'Au repos']], '@etat', pg.etat || ''), 'Terminée : pâle dans le menu. Au repos : retirée du menu, gardée dans le sommaire.');
+  h += `<div class="nbchkrow"><span class="nbpchki">${nbChk('data-nbpchk="main:1"', !!v.main, 'lever la main', { info: 'Lever la main dans le menu : un point d’encre à côté de la page quand une de ses notes tombe aujourd’hui, ou revient.' })}</span>${nbChk('data-nbpchk="voisines:1"', !!v.voisines, 'pages voisines en bas')}</div>`;
+  h += nbRgField('Page de repos', nbPFam([['', 'Non'], ['1', '1 mois'], ['3', '3 mois'], ['6', '6 mois'], ['12', '1 an']], 'repos.mois', R.mois || ''), R.mois ? 'Les notes du livre pas touchées depuis ce temps glissent ici ; une note qu’on touche revient d’où elle venait.' : '');
+  if (R.mois) h += nbRgField('Protégées par la case', nbPFam([['', 'Aucune'], ...at.filter(t => t.kind === 'case').map(t => [t.id, t.name])], 'repos.garde', R.garde || ''));
+  h += nbRgField('Lire', `<div class="famrow"><button class="famb nbplire" data-nbone="${pg.id}">Une note à la fois →</button></div>`);
+  return h;
+}
+/* un chapitre : ses réglages à lui */
+function nbChapSetBody(c) {
+  return nbRgField('État', nbPFam([['', 'En cours'], ['terminee', 'Terminé'], ['repos', 'Au repos']], '@etat', c.etat || ''), 'Terminé : pâle dans le menu, et replié. Au repos : retiré du menu, gardé dans le sommaire.');
+}
+/* ouvrir la fenêtre ; ancre = ce qu'on a touché ; onglet = 'regle' (par défaut) | 'vue' | 'notes' | 'page' */
+function nbPageSetOpen(anchor, node, onglet) {
+  if (typeof node === 'string') node = nodeById(node);
+  if (!node || node.deleted) return;
+  nbPopOpen(anchor, '');
+  nbPop.el.classList.add('nbpgwin');
+  nbPop.pgset = node; nbPop.pgtab = node.kind === 'page' ? (NB_PGTABS.some(x => x[0] === onglet) ? onglet : 'regle') : 'chap';
+  nbPop.anchorSel = nbRgSelOf(anchor); nbPop.edit = null;
+  nbPageSetFill();
+}
+/* (re)dessiner la fenêtre ; l'onglet Règle branche le regard (les tiroirs) sur la règle de la page */
+function nbPageSetFill() {
+  if (!nbPop || !nbPop.pgset) return;
+  const pg = nbPop.pgset;
+  if (nbPop.anchorSel && !(nbPop.anchor && nbPop.anchor.isConnected)) { const a = document.querySelector(nbPop.anchorSel); if (a) nbPop.anchor = a; }
+  nbPop.page = null; nbPop.R = null; nbPop.cond = null;
+  if (nbPop.pgtab === 'regle' && pg.kind === 'page') {
+    nbPop.page = pg;
+    if (pg.rule && (pg.rule.mode === 'lie' || pg.rule.mode === 'miroir')) nbRegardBind(pg.rule, () => nbRuleChanged(pg)); else nbPop.edit = null;
+  } else nbPop.edit = null;
+  nbPopFill(nbPageSetHTML(pg));
 }
 function nbPageSetChanged(pg) {
   touch(pg); persist(); nbRerender();
-  const a = $(`[data-nbpgset="${pg.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
-  if (nbPop) nbPopFill(nbPageSetHTML(pg));
+  nbPageSetFill();
 }
 document.addEventListener('click', e => {
   let b;
-  if ((b = e.target.closest('[data-nbpgset]'))) { e.stopPropagation(); const pg = nodeById(b.dataset.nbpgset); if (pg) { nbPopOpen(b, ''); nbPop.pgset = pg; nbPop.pgtab = 'aff'; nbPopFill(nbPageSetHTML(pg)); } return; }
+  if ((b = e.target.closest('[data-nbpgset]'))) { e.stopPropagation(); const pg = nodeById(b.dataset.nbpgset); if (pg) nbPageSetOpen(b, pg, b.dataset.nbpgtab); return; }
   if ((b = e.target.closest('[data-nbone]'))) { e.stopPropagation(); nbPopClose(); state.nbOne = { page: b.dataset.nbone, i: 0 }; nbRerender(); view.scrollTop = 0; return; }
   if (!nbPop || !nbPop.pgset || !nbPop.el.contains(e.target)) return;
-  const pg = nbPop.pgset, v = pg.vue = pg.vue || {};
-  if ((b = e.target.closest('[data-nbptab]'))) { e.stopPropagation(); nbPop.pgtab = b.dataset.nbptab; nbPopFill(nbPageSetHTML(pg)); return; }
-  if ((b = e.target.closest('[data-nbpres]'))) { e.stopPropagation(); const id = b.dataset.nbpres, r = v.resume || []; v.resume = r.includes(id) ? r.filter(x => x !== id) : [...r, id].slice(-3); return nbPageSetChanged(pg); }
+  const pg = nbPop.pgset, V = () => (pg.vue = pg.vue || {});
+  if ((b = e.target.closest('[data-nbptab]'))) { e.stopPropagation(); if (b.dataset.nbptab !== 'chap') { nbPop.pgtab = b.dataset.nbptab; nbPop.edit = null; nbPageSetFill(); } return; }
+  if ((b = e.target.closest('[data-nbpresdel]'))) { e.stopPropagation(); const v = V(); v.resume = (v.resume || []).filter(x => x !== b.dataset.nbpresdel); if (!v.resume.length) v.resume = null; return nbPageSetChanged(pg); }
+  if ((b = e.target.closest('[data-nbpresadd]'))) { e.stopPropagation(); const v = V(), r = (v.resume || []).filter(x => typeById(x)); v.resume = [...r.filter(x => x !== b.dataset.nbpresadd), b.dataset.nbpresadd].slice(-3); return nbPageSetChanged(pg); }
+  if ((b = e.target.closest('[data-nbpgpar]'))) {
+    e.stopPropagation(); const v = V(), g = v.groupe = v.groupe || {}, k = b.dataset.nbpgpar, at = nbTypesAt(pg), cur = g.par || '';
+    if (!k) g.par = null;
+    else if (k === 'type') g.par = 'type';
+    else if (k === 'mois') { if (!cur.startsWith('mois-')) { const d = nbPDates(at); g.par = 'mois-' + (d[2] ? d[2][0] : 'cree'); } }
+    else if (!cur || cur === 'type' || cur.startsWith('mois-')) { const t = at.find(x => NB_GROUPABLE.includes(x.kind)); g.par = t ? t.id : null; }
+    if (g.par2 === g.par) g.par2 = null;
+    if (state.nbTab) delete state.nbTab[pg.id];
+    return nbPageSetChanged(pg);
+  }
+  if ((b = e.target.closest('[data-nbpchk]'))) {
+    e.stopPropagation(); const v = V(), s = b.dataset.nbpchk, i = s.indexOf(':'), k = s.slice(0, i), x = s.slice(i + 1), on = b.getAttribute('aria-pressed') === 'true';
+    if (k === 'main' || k === 'voisines' || k === 'arrivee.fav') nbSet(v, k, !on);
+    else nbSet(v, k, on ? null : x);
+    return nbPageSetChanged(pg);
+  }
   if (!(b = e.target.closest('[data-nbpv]'))) return;
   e.stopPropagation();
   const s = b.dataset.nbpv, i = s.indexOf(':'), k = s.slice(0, i), x = s.slice(i + 1);
-  if (k === '@etat') pg.etat = x || null;
-  else if (['montrer', 'plus', 'repos.mois'].includes(k)) nbSet(v, k, x === '' ? null : +x);
-  else if (['main', 'voisines', 'arrivee.fav'].includes(k)) nbSet(v, k, x === '1');
+  if (k === '@etat') { pg.etat = x || null; return nbPageSetChanged(pg); }
+  const v = V();
+  if (['montrer', 'plus', 'repos.mois'].includes(k)) nbSet(v, k, x === '' ? null : +x);
   else nbSet(v, k, x || null);
-  if (k === 'ordre') v.ordreTag = null;
-  if (k === 'groupe.par') { if (state.nbTab) delete state.nbTab[pg.id]; }
+  if (k === 'ordre') { v.ordreTag = null; if (x === 'valeur') { const vt = nbPValTags(nbTypesAt(pg)); v.ordreTag = vt.length ? vt[0].id : null; } }
+  if (k === 'groupe.par' && state.nbTab) delete state.nbTab[pg.id];
   nbPageSetChanged(pg);
 }, true);
+/* « Montrer d'abord » : le nombre écrit dans la petite case */
+document.addEventListener('change', e => {
+  if (!nbPop || !nbPop.pgset || !e.target.matches('[data-nbpmontrer]')) return;
+  const pg = nbPop.pgset, v = pg.vue = pg.vue || {}, n = Math.round(+e.target.value), x = n > 0 ? n : null;
+  if ((v.montrer || null) === x) return;
+  v.montrer = x;
+  setTimeout(() => { if (nbPop && nbPop.pgset === pg) nbPageSetChanged(pg); }, 0);   /* pas pendant le « change » (la case perd la main) */
+});
 
 /* ============ les groupes d'une page (intercalaires, onglets) ============ */
 const NB_SECS = {};   /* ce que donne chaque intercalaire ou onglet (pour y créer une note, ou y lâcher une note) */
@@ -167,7 +270,7 @@ function nbGroupedHTML(pg, ns) {
   if ((g.pres || 'inter') === 'inter') return nbSecsHTML(pg, gs);
   state.nbTab = state.nbTab || {};
   const cur = Math.min(state.nbTab[pg.id] || 0, gs.length - 1), G = gs[cur];
-  const tabs = `<nav class="nbtabs">${gs.map((x, i) => { const key = pg.id + '|' + x.key; NB_SECS[key] = { gives: [x.give].filter(Boolean) }; return `<button data-nbtab="${pg.id}:${i}" data-nbsec="${esc(key)}" aria-current="${i === cur}">${esc(x.label)} <small>${x.notes.length || ''}</small></button>`; }).join('')}</nav>`;
+  const tabs = `<nav class="nbgtabs">${gs.map((x, i) => { const key = pg.id + '|' + x.key; NB_SECS[key] = { gives: [x.give].filter(Boolean) }; return `<button data-nbtab="${pg.id}:${i}" data-nbsec="${esc(key)}" aria-current="${i === cur}">${esc(x.label)} <small>${x.notes.length || ''}</small></button>`; }).join('')}</nav>`;
   let body;
   if (g.pres === 'deux' && g.par2) { const inner = nbPageGroups(G.notes, g.par2); body = inner ? nbSecsHTML(pg, inner, G) : ''; }
   else body = `<div class="mosaic">${G.notes.map((n, i) => noteHTML(n, { idx: i })).join('')}</div>`;
@@ -464,8 +567,10 @@ function nbDragStart() {
 function nbDragStop() { if (!nbDT) return; clearTimeout(nbDT.menuT); if (nbDT.zone) nbDT.zone.remove(); $$('.nbover').forEach(x => x.classList.remove('nbover')); nbDT = null; }
 function nbDropTo(n, pageId) {
   const p = nodeById(pageId); if (!p || p.deleted || n.pageId === p.id) return false;
+  const from = n.pageId;
   n.pageId = p.id; n.bookId = p.bookId; touch(n);
   if (p.rule && p.rule.mode === 'lie') { nbRehome({ quiet: true }); if (n.pageId !== p.id) { n.pageId = p.id; n.bookId = p.bookId; } n._nbp = n.pageId; n.nbStay = p.id; n.nbStayAt = n.updatedAt; }
+  if (typeof nbRgArrive === 'function') nbRgArrive(n, p, from);   /* elle y arrive comme une nouvelle note (reglages.js) */
   toast(`Rangée dans « ${p.title || 'Page sans nom'} ».`);
   return true;
 }
@@ -526,8 +631,6 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-pages">
 .nbtrait { display: block; width: 100%; height: 6px; overflow: visible; }
 .nbresume { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
 .nbresume .nbrbar { width: 120px; height: 6px; overflow: visible; }
-.nbptabs { display: flex; gap: 16px; margin: 2px 0 4px; font-family: var(--f-title); font-size: 16px; }
-.nbptabs button { opacity: .45; } .nbptabs button[aria-current="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
 .nbsec { margin: 0 0 30px; }
 .nbsech { display: flex; align-items: baseline; gap: 10px; }
 .nbsech h2 { font-family: var(--f-title); font-weight: 400; font-size: 22px; margin: 0; }
@@ -537,9 +640,9 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-pages">
 .nbsech .nbfold[aria-expanded="true"] { transform: rotate(90deg); }
 .nbsech .nbfold svg { width: 12px; height: 12px; overflow: visible; }
 .nbsec > .nbtrait { margin: 4px 0 16px; opacity: .9; }
-.nbtabs { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 18px; font-family: var(--f-title); font-size: 19px; }
-.nbtabs button { opacity: .45; } .nbtabs button small { font-family: var(--f-mono); font-size: 10px; opacity: .7; }
-.nbtabs button[aria-current="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.nbgtabs { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 18px; font-family: var(--f-title); font-size: 19px; }
+.nbgtabs button { opacity: .45; } .nbgtabs button small { font-family: var(--f-mono); font-size: 10px; opacity: .7; }
+.nbgtabs button[aria-current="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
 .nbtabadd { margin: -8px 0 10px; }
 .nbmore { display: grid; justify-items: center; gap: 6px; margin: 18px auto 0; max-width: 420px; }
 .nbmore small { font-family: var(--f-mono); font-size: 9.5px; opacity: .45; }
@@ -578,7 +681,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-pages">
 .nbdzone.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .nbdtab { padding: 8px 16px 9px; border: 1px solid var(--ink-35, rgba(127,127,127,.4)); border-top: 0; border-radius: 0 0 8px 8px; background: var(--paper); font-family: var(--f-title); font-size: 16px; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
 .nbdtab.ici { opacity: .4; }
-.nbdtab.nbover, .nbsec.nbover > .nbsech h2, .nbtabs button.nbover, #drawer .nbover, #btnMenu.nbover { text-decoration: underline; text-underline-offset: 5px; }
+.nbdtab.nbover, .nbsec.nbover > .nbsech h2, .nbgtabs button.nbover, #drawer .nbover, #btnMenu.nbover { text-decoration: underline; text-underline-offset: 5px; }
 .nbdtab.nbover { background: color-mix(in srgb, var(--ink) 10%, var(--paper)); }
 .nbsec.nbover { outline: 1px dashed var(--ink-35, rgba(127,127,127,.4)); outline-offset: 8px; border-radius: 4px; }
 .nbroutes { margin: 8px 0 0; font-style: italic; opacity: .7; max-width: 70ch; }

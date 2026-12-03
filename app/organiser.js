@@ -164,11 +164,69 @@ renderTrash = function () {
 document.addEventListener('click', e => { const b = e.target.closest('[data-nbrestore]'); if (b) { e.stopPropagation(); nbRestoreNode(b.dataset.nbrestore); } }, true);
 
 /* ============ Atelier › Sommaire : déplacer, supprimer, règles des pages ============ */
-/* LE sommaire (un seul, le même dans le module Sommaire de la page de garde et dans Atelier › Sommaire) :
-   toucher une page l'ouvre ; double-clic (appui long au téléphone) sur un titre le renomme ; ⋮⋮ glisse ;
-   + ajoute (au bout d'un chapitre : une page ou un sous-chapitre ; en bas : un chapitre ou une page) ;
-   règle (pages) ; ✕ corbeille. Les gestes n'apparaissent qu'au survol (pâles au téléphone). */
+/* LE sommaire (un seul, le même dans le module Sommaire de la page de garde et dans Atelier › Sommaire).
+   À lire (module Sommaire) : toucher une page l'ouvre, un chapitre mène à son tableau de bord.
+   À modifier (Atelier › Sommaire, 0.7.0, nbTocEdit) : toucher n'ouvre rien ; un clic (ou double-clic) sur les mots les rend
+   modifiables sur place ; ⋮⋮ au survol (PC) ou appui long puis glisser (téléphone) ; au bout de chaque ligne : le nombre de
+   notes, la roue crantée (les réglages de la page, ou du chapitre), ✕ (corbeille) ; un ⓘ après le nom d'une page qui a une
+   règle ; « + page + sous-chapitre » après le nom de chaque chapitre, « + page + chapitre » tout en bas : un champ s'ouvre
+   à l'endroit où l'élément va naître (nbTocNew). */
+let nbTocNew = null;
+function nbTocEdit(b, root) {
+  const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
+  const field = (parent, kind, d) => `<div class="nbtocnew" style="--d:${d}"><input class="nbtocin" data-nbtocnew="${parent}:${kind}" placeholder="${kind === 'page' ? 'Nom de la page' : parent ? 'Nom du sous-chapitre' : 'Nom du chapitre'}" autocomplete="off" enterkeyhint="done" aria-label="${kind === 'page' ? 'Nom de la page' : 'Nom du chapitre'}"></div>`;
+  const x0 = '<svg viewBox="0 0 14 14" width="11" height="11" aria-hidden="true"><path d="M3.2 3.4 C6 6.1 8 8.1 10.8 10.7 M10.7 3.3 C8 6 6.1 8 3.3 10.8" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg>';
+  const row = (x, d, num, first) => {
+    const isPg = x.kind === 'page', name = esc(x.title || (isPg ? 'Page sans nom' : 'Chapitre sans nom')), rule = isPg && nbRuleText(x), n = isPg ? notesOf(x.id).length : nn(x.id);
+    const adds = isPg ? '' : `<span class="nbtocadds"><button type="button" data-nbtocadd="${x.id}:page">+ page</button><button type="button" data-nbtocadd="${x.id}:chapter">+ sous-chapitre</button></span>`;
+    const line = `<div class="nbrow nbtoc ed ${isPg ? 'pg' : 'ch'}${!isPg && d === 0 && !first ? ' top' : ''}${x.etat ? ' nbetat-' + x.etat : ''}" data-nd="${x.id}" style="--d:${d}">
+        <span class="nbgrip" data-nbgrip="${x.id}" aria-label="Déplacer" title="Glisser pour déplacer">⋮⋮</span>${num ? `<span class="num">${num}.</span>` : ''}<span class="t" data-nbname="${x.id}">${name}</span>${rule ? nbI(rule, 'nbtocrule') : ''}${adds}<span class="lead"></span><span class="n">${n || ''}</span><button type="button" class="nbtocset" data-nbtocset="${x.id}" aria-label="Réglages de « ${name} »" title="Réglages">${nbGearSVG(hash(x.id) % 20 + 3)}</button><button type="button" class="nbtocdel" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="mettre à la corbeille">${x0}</button></div>`;
+    if (isPg) return line;
+    return `<div class="nbtocg">${line}${children(b.id, x.id).map(k => row(k, d + 1, '')).join('')}${nbTocNew && nbTocNew.parent === x.id ? field(x.id, nbTocNew.kind, d + 1) : ''}</div>`;
+  };
+  let k = 0;
+  const top = children(b.id, root);
+  return `<div class="nbsom nbtocs ed">${top.map((x, i) => row(x, 0, x.kind === 'page' ? '' : ++k, i === 0)).join('')}${nbTocNew && (nbTocNew.parent || null) === (root || null) ? field(root || '', nbTocNew.kind, 0) : ''}
+    <div class="nbrow nbend nbtocend" data-nd="${root || ''}" style="--d:0"><button type="button" data-nbtocadd="${root || ''}:page">+ page</button><button type="button" data-nbtocadd="${root || ''}:chapter">${root ? '+ sous-chapitre' : '+ chapitre'}</button></div></div>`;
+}
+/* après l'affichage de l'Atelier : le champ d'un nouvel élément prend le clavier */
+function nbTocAfter() { if (nbTocNew) { const i = $('[data-nbtocnew]', view); if (i) i.focus({ preventScroll: false }); } }
+function nbTocCreate(inp) {
+  const [parent, kind] = inp.dataset.nbtocnew.split(':'), name = inp.value.trim();
+  nbTocNew = null;
+  if (name) { const n = newNode(kind, nbCurBook(), parent || null); n.title = name; touch(n); persist(); }
+  nbRerender();
+}
+document.addEventListener('click', e => {
+  let b;
+  if ((b = e.target.closest('[data-nbtocadd]'))) {
+    e.stopPropagation(); e.preventDefault();
+    const [parent, kind] = b.dataset.nbtocadd.split(':');
+    nbTocNew = { parent: parent || null, kind }; nbRerender(); nbTocAfter();
+  } else if ((b = e.target.closest('[data-nbtocset]'))) {
+    e.stopPropagation(); e.preventDefault();
+    const x = nodeById(b.dataset.nbtocset); if (!x) return;
+    $$('.nbtocs .nbrow.nbtocon', view).forEach(r => r.classList.remove('nbtocon')); b.closest('.nbrow').classList.add('nbtocon');
+    if (typeof nbPageSetOpen === 'function') nbPageSetOpen(b, x, x.kind === 'page' ? 'regle' : undefined);   /* reglages.js */
+    else if (x.kind === 'page') nbRuleOpen(b, x);
+    else { nbPopOpen(b, `<span class="k">« ${esc(x.title || 'Sans nom')} »</span>${nbFam([['', 'En cours'], ['terminee', 'Terminé'], ['repos', 'Au repos']], 'data-nbetatset', v => v === (x.etat || ''))}`); nbPop.etat = x; }
+  } else if ((b = e.target.closest('.nbtocs.ed [data-nbname]')) && b.contentEditable !== 'true') {
+    e.stopPropagation(); e.preventDefault();
+    if (nbPress && nbPress.long) { nbPress = null; return; }
+    nbRename(b, e);
+  }
+}, true);
+document.addEventListener('keydown', e => {
+  const i = e.target.closest && e.target.closest('[data-nbtocnew]'); if (!i) return;
+  if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); i.dataset.done = '1'; nbTocCreate(i); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); i.dataset.done = '1'; nbTocNew = null; nbRerender(); }
+}, true);
+document.addEventListener('focusout', e => {
+  const i = e.target.closest && e.target.closest('[data-nbtocnew]'); if (!i || i.dataset.done) return;
+  i.dataset.done = '1'; setTimeout(() => nbTocCreate(i), 0);
+}, true);
 function nbToc(b, edit = true, root = null) {
+  if (edit) return nbTocEdit(b, root);
   const nn = id => { const ps = []; (function f(x) { children(b.id, x).forEach(c => c.kind === 'page' ? ps.push(c.id) : f(c.id)); })(id); return db.notes.filter(n => !n.deleted && ps.includes(n.pageId)).length; };
   const acts = x => !edit ? '' : `<span class="nbacts">${x.kind === 'page' ? `<button class="tlink" data-nbrule="${x.id}">règle</button>` : `<button class="nbplus" data-nbadd="${x.id}" aria-label="Ajouter dans « ${esc(x.title || 'ce chapitre')} »" title="Ajouter ici">+</button>`}<button class="tlink" data-nbetat="${x.id}" title="En cours, terminé, au repos">état</button><button class="tlink" data-nbdel="${x.id}" aria-label="Mettre à la corbeille" title="Corbeille">✕</button></span>`;
   const row = (x, d, num) => {
@@ -207,7 +265,7 @@ renderTags = function () {
   if ((state.atTab || 'etiquettes') !== 'sommaire') return;
   const tabs = $('.attabs', page);
   while (tabs.nextSibling) tabs.nextSibling.remove();
-  tabs.insertAdjacentHTML('afterend', `<p class="lede">Touche une page pour l’ouvrir, un chapitre pour aller à son tableau de bord. Double-clic (appui long au téléphone) sur un titre pour le renommer, ⋮⋮ pour le déplacer, + pour ajouter, ✕ pour la corbeille.</p>${nbToc(b, true, c ? c.id : null)}`);
+  tabs.insertAdjacentHTML('afterend', nbToc(b, true, c ? c.id : null));   /* (0.7.0 : l'Atelier est dessiné par atelier.js) */
 };
 /* le chemin d'en haut : le livre, puis les chapitres ; chacun mène à son tableau de bord */
 function nbCrumb(b, chain) {
@@ -240,22 +298,31 @@ document.addEventListener('click', e => {
 
 /* ouvrir une page, ou le tableau de bord d'un chapitre ; renommer en place (double-clic, ou appui long au téléphone) */
 let nbPress = null;
-function nbRename(el) {
+function nbRename(el, ev) {
   const nd = nodeById(el.dataset.nbname); if (!nd) return;
   el.querySelector('.num')?.remove();
   el.textContent = nd.title || ''; el.contentEditable = 'true'; el.dataset.ph = nd.kind === 'page' ? 'Page sans nom' : 'Chapitre sans nom';
-  el.focus(); const r = document.createRange(); r.selectNodeContents(el); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+  el.focus();
+  /* un clic : le curseur là où l'on a touché ; sinon (double-clic) tout le nom choisi */
+  const at = ev && ev.type === 'click' && document.caretRangeFromPoint ? document.caretRangeFromPoint(ev.clientX, ev.clientY) : null;
+  const r = at && el.contains(at.startContainer) ? at : document.createRange(); if (r !== at) r.selectNodeContents(el);
+  const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
   const done = ok => { el.removeEventListener('blur', blur); el.removeEventListener('keydown', key); if (ok) { nd.title = el.textContent.trim(); touch(nd); persist(); } nbRerender(); };
   const blur = () => done(true), key = e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } else if (e.key === 'Escape') { e.preventDefault(); el.removeEventListener('blur', blur); done(false); } };
   el.addEventListener('blur', blur); el.addEventListener('keydown', key);
 }
 document.addEventListener('dblclick', e => { const t = e.target.closest('[data-nbname]'); if (t && t.contentEditable !== 'true') { e.preventDefault(); e.stopPropagation(); nbRename(t); } }, true);
+/* au téléphone, dans Atelier › Sommaire : appui long sur une ligne, puis glisser (0.7.0) */
 document.addEventListener('pointerdown', e => {
-  const t = e.target.closest('[data-nbname]'); if (!t || e.pointerType === 'mouse' || t.contentEditable === 'true') return;
-  nbPress = { t, x: e.clientX, y: e.clientY, timer: setTimeout(() => { nbPress.long = true; nbRename(t); }, 550) };
+  if (e.pointerType === 'mouse') return;
+  const row = e.target.closest('.nbtocs.ed .nbrow[data-nd]:not(.nbend)'); if (!row || e.target.closest('button, input, [contenteditable="true"]')) return;
+  nbPress = { row, x: e.clientX, y: e.clientY, timer: setTimeout(() => { if (!nbPress) return; nbPress.long = true; nbDragBegin(row, row.dataset.nd, nbPress.y, e.pointerId, null); if (navigator.vibrate) try { navigator.vibrate(12); } catch (x) { /* rien */ } }, 450) };
 }, true);
-document.addEventListener('pointermove', e => { if (nbPress && Math.hypot(e.clientX - nbPress.x, e.clientY - nbPress.y) > 8) { clearTimeout(nbPress.timer); nbPress = null; } }, true);
-document.addEventListener('pointerup', () => { if (nbPress) clearTimeout(nbPress.timer); }, true);
+document.addEventListener('pointermove', e => { if (nbPress && !nbPress.long && Math.hypot(e.clientX - nbPress.x, e.clientY - nbPress.y) > 8) { clearTimeout(nbPress.timer); nbPress = null; } }, true);
+/* pendant qu'on glisse au doigt, la page ne défile pas, et pas de menu de l'appui long */
+document.addEventListener('touchmove', e => { if (nbDrag) e.preventDefault(); }, { passive: false, capture: true });
+document.addEventListener('contextmenu', e => { if (nbDrag || (nbPress && e.target.closest && e.target.closest('.nbtocs.ed'))) e.preventDefault(); }, true);
+document.addEventListener('pointerup', () => { if (!nbPress) return; clearTimeout(nbPress.timer); const p = nbPress; if (p.long) setTimeout(() => { if (nbPress === p) nbPress = null; }, 400); else nbPress = null; }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-nbopen], [data-nbchapgo]'); if (!t || t.contentEditable === 'true') return;
   if (nbPress && nbPress.long) { nbPress = null; return; }
@@ -268,15 +335,18 @@ document.addEventListener('dblclick', () => {}, true);
 
 /* glisser une ligne (souris ou doigt) */
 let nbDrag = null;
+function nbDragBegin(row, id, y, pid, capture) {
+  const r = row.getBoundingClientRect();
+  const ghost = row.cloneNode(true); ghost.classList.add('nbghost');
+  Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', pointerEvents: 'none', zIndex: 50 });
+  (app || document.body).appendChild(ghost); row.classList.add('nbmoving');
+  nbDrag = { id, row, ghost, dy: y - r.top, target: null, pid };
+  if (capture) try { capture.setPointerCapture(pid); } catch (x) { /* rien */ }
+}
 document.addEventListener('pointerdown', e => {
   const g = e.target.closest('[data-nbgrip]'); if (!g) return;
   e.preventDefault();
-  const row = g.closest('.nbrow'), r = row.getBoundingClientRect();
-  const ghost = row.cloneNode(true); ghost.classList.add('nbghost');
-  Object.assign(ghost.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', pointerEvents: 'none', zIndex: 50 });
-  document.body.appendChild(ghost); row.classList.add('nbmoving');
-  nbDrag = { id: g.dataset.nbgrip, row, ghost, dy: e.clientY - r.top, target: null, pid: e.pointerId };
-  g.setPointerCapture(e.pointerId);
+  nbDragBegin(g.closest('.nbrow'), g.dataset.nbgrip, e.clientY, e.pointerId, g);
 });
 document.addEventListener('pointermove', e => {
   if (!nbDrag || e.pointerId !== nbDrag.pid) return;
@@ -288,6 +358,8 @@ document.addEventListener('pointermove', e => {
   const moving = nodeById(nbDrag.id), tid = row.dataset.nd;
   if (tid && moving.kind !== 'page' && (tid === moving.id || nbDescendants(moving).some(x => x.id === tid))) return;   /* pas dans soi-même */
   const r = row.getBoundingClientRect(), f = (e.clientY - r.top) / r.height, isCh = row.classList.contains('ch');
+  /* la dernière ligne (« + page + chapitre ») : tout à la fin de cet endroit */
+  if (row.classList.contains('nbend')) { row.classList.add('nb-before'); nbDrag.target = { end: true, parent: row.dataset.nd || null }; return; }
   const where = !tid ? 'before' : isCh && f > .3 && f < .7 ? 'in' : f < .5 ? 'before' : 'after';
   row.classList.add('nb-' + where); nbDrag.target = { tid, where };
 });
@@ -298,12 +370,14 @@ function nbDragEnd(e) {
   if (!d.target) return;
   const mv = nodeById(d.id), { tid, where } = d.target;
   let parent, anchor = null;
-  if (!tid) parent = null;
+  if (d.target.end) parent = d.target.parent;
+  else if (!tid) parent = null;
   else { const t = nodeById(tid); if (where === 'in') parent = t.id; else { parent = t.parentId || null; anchor = t; } }
   const sib = children(mv.bookId, parent).filter(x => x.id !== mv.id);
   let at = sib.length;
   if (anchor) at = sib.indexOf(anchor) + (where === 'after' ? 1 : 0);
-  if (!tid) at = sib.length;
+  if (!tid || d.target.end) at = sib.length;
+  if (parent && (parent === mv.id || nbDescendants(mv).some(x => x.id === parent))) return;   /* pas dans soi-même */
   sib.splice(at, 0, mv);
   mv.parentId = parent;
   sib.forEach((x, i) => { if (x.order !== i + 1 || x === mv) { x.order = i + 1; touch(x); } });
@@ -702,4 +776,59 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-organiser">
 .nbmadd:hover { opacity: 1; }
 .nbmbody .mosaic { margin-top: 0; }
 .nbmbody .bkresume { min-height: 1.6em; }
+</style>`);
+
+/* ============ Atelier › Sommaire (0.7.0) : l'allure ============ */
+document.head.insertAdjacentHTML('beforeend', `<style id="nb-sommaire">
+.nbtocs.ed { display: flex; flex-direction: column; width: min(600px, 100%); margin: 0 auto; padding-left: 26px; box-sizing: border-box; }
+.nbtocs.ed .nbtocg { display: flex; flex-direction: column; gap: 0; margin: 0; }
+.nbtocs.ed .nbrow { flex-wrap: nowrap; gap: 0; align-items: baseline; padding: 4px 0 4px calc(var(--d) * 18px); border-radius: 5px; }
+.nbtocs.ed .nbrow.top { margin-top: 12px; }
+.nbtocs.ed .nbrow .num { position: absolute; left: -26px; font-family: var(--f-mono); font-size: 10.5px; opacity: .45; margin: 0; transition: opacity .15s; }
+.nbtocs.ed .nbrow .t { font-family: var(--f-text); font-style: italic; font-size: 16px; opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; flex: 0 1 auto; cursor: text; }
+.nbtocs.ed .nbrow.pg .t:hover { text-decoration: none; }
+.nbtocs.ed .nbrow.ch .t { font-family: var(--f-title); font-style: normal; font-size: 18px; }
+.nbtocs.ed .nbrow.ch.top .t, .nbtocs.ed > .nbtocg:first-child > .nbrow.ch .t, .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 21px; }
+.nbtocs.ed .nbrow .t[contenteditable="true"] { overflow: visible; text-overflow: clip; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.nbtocs.ed .nbgrip { left: calc(var(--d) * 18px - 18px); top: 6px; opacity: 0; font-size: 11px; }
+.nbtocs.ed .nbrow:hover .nbgrip { opacity: .45; }
+.nbtocs.ed .nbrow[style="--d:0"]:hover .num { opacity: 0; }
+#app.phone .nbtocs.ed .nbgrip { display: none; }
+.nbtocs.ed .nbtocrule { margin-left: 7px; opacity: .5; align-self: center; width: 16px; height: 16px; }
+.nbtocs.ed .nbtocrule svg { width: 14px; height: 14px; }
+.nbtocadds { flex: none; font-family: var(--f-text); font-style: italic; font-size: 13.5px; margin-left: 2px; white-space: nowrap; }
+.nbtocadds button { margin-left: 14px; opacity: .38; font: inherit; padding: 0; }
+.nbtocadds button:hover, .nbtocend button:hover { opacity: .85; }
+.nbtocs.ed .nbrow .lead { flex: 1; min-width: 12px; margin-left: 10px; border-bottom: 1px dotted color-mix(in srgb, var(--ink) 22%, transparent); transform: translateY(-4px); }
+.nbtocs.ed .nbrow .n { font-family: var(--f-mono); font-size: 10.5px; opacity: .5; margin-left: 8px; min-width: 0; }
+.nbtocset, .nbtocdel { flex: none; align-self: center; display: inline-flex; padding: 1px; }
+.nbtocset { margin-left: 10px; opacity: .4; }
+.nbtocset svg { width: 15px; height: 15px; overflow: visible; display: block; }
+.nbtocdel { margin-left: 7px; opacity: .38; }
+.nbtocdel svg { display: block; }
+.nbtocset:hover, .nbtocdel:hover { opacity: .9; }
+.nbtocs.ed .nbrow.nbtocon { background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: -6px 0 0 0 color-mix(in srgb, var(--ink) 6%, transparent), 6px 0 0 0 color-mix(in srgb, var(--ink) 6%, transparent); }
+.nbtocs.ed .nbrow.nbtocon .nbgrip { opacity: .45; }
+.nbtocs.ed .nbrow.nbtocon .num { opacity: 0; }
+.nbtocs.ed .nbrow.nbetat-terminee .t { opacity: .55; }
+.nbtocs.ed .nbrow.nbetat-repos .t { opacity: .38; }
+.nbtocnew { display: flex; padding: 4px 0 4px calc(var(--d) * 18px); }
+.nbtocin { flex: 1; min-width: 0; font: italic 16px var(--f-text); color: inherit; background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 55%, transparent); padding: 0 2px 1px 0; outline: none; }
+.nbtocin::placeholder { color: inherit; opacity: .35; }
+.nbtocs.ed .nbrow.nbend.nbtocend { display: flex; gap: 18px; padding: 3px 0 5px; font-family: var(--f-text); font-style: italic; font-size: 14.5px; }
+.nbtocend button { opacity: .38; font: inherit; padding: 0; }
+.nbtocs.ed .nbghost, .nbghost.nbtoc { list-style: none; }
+#app.phone .nbtocs.ed { padding-left: 22px; }
+#app.phone .nbtocs.ed .nbrow { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#app.phone .nbtocs.ed .nbrow .num { left: -22px; }
+#app.phone .nbtocs.ed .nbrow .t { font-size: 14.5px; }
+#app.phone .nbtocs.ed .nbrow.ch .t { font-size: 16px; }
+#app.phone .nbtocs.ed .nbrow.ch.top .t, #app.phone .nbtocs.ed > .nbtocg > .nbrow.ch[style="--d:0"] .t { font-size: 19px; }
+#app.phone .nbtocadds { font-size: 11.5px; }
+#app.phone .nbtocadds button { margin-left: 8px; }
+#app.phone .nbtocs.ed .nbrow .lead { margin-left: 6px; }
+#app.phone .nbtocset { margin-left: 8px; }
+#app.phone .nbtocs.ed .nbrow { padding-left: calc(var(--d) * 14px); }
+#app.phone .nbtocnew { padding-left: calc(var(--d) * 14px); }
+#app.phone .nbtocend { font-size: 13px; }
 </style>`);

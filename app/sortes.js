@@ -184,8 +184,11 @@ function nbParseJour(q, base) {
   if ((m = /^(1er|\d{1,2}) ([a-zéû.]+)(?: (\d{4}))?$/.exec(s))) {
     const w = m[2].replace('.', ''), mi = NB_MOIS_L.findIndex(x => norm(x).startsWith(w) && w.length >= 3);
     if (mi < 0) return null;
-    const y = m[3] ? +m[3] : today.getFullYear(), dd = m[1] === '1er' ? 1 : +m[1], d = new Date(y, mi, dd, 12);
-    return d.getMonth() === mi ? iso(d) : null;
+    const y = m[3] ? +m[3] : today.getFullYear(), dd = m[1] === '1er' ? 1 : +m[1];
+    let d = new Date(y, mi, dd, 12); if (d.getMonth() !== mi) return null;
+    /* sans l'année : la date la plus proche d'aujourd'hui (en décembre, « 12 mars » est le prochain ; « 28 nov. », le dernier) */
+    if (!m[3]) [y - 1, y + 1].forEach(z => { const e = new Date(z, mi, dd, 12); if (e.getMonth() === mi && Math.abs(e - today) < Math.abs(d - today)) d = e; });
+    return iso(d);
   }
   return null;
 }
@@ -398,9 +401,10 @@ function nbValInput(el, final) {
 }
 document.addEventListener('keydown', e => {
   const el = e.target; if (e.key !== 'Enter' || !el.dataset || !el.dataset.nbv) return;
-  e.preventDefault(); e.stopPropagation(); nbValInput(el, true);
+  e.preventDefault(); e.stopPropagation(); el._nbv = el.value; nbValInput(el, true);
 }, true);
-document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.nbv && !['valnew', 'pnew', 'dateadd'].includes(el.dataset.nbv)) { e.stopPropagation(); nbValInput(el, true); } }, true);
+/* (après Entrée, le champ perd la main quand le pop-up se redessine : son « change » ne doit pas tout refaire une seconde fois) */
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.nbv && !['valnew', 'pnew', 'dateadd'].includes(el.dataset.nbv)) { e.stopPropagation(); if (el._nbv === el.value) return; nbValInput(el, true); } }, true);
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.nbv === 'num') { e.stopPropagation(); nbValInput(el, false); } }, true);
 
 /* ============ la recherche des étiquettes ============ */

@@ -32,6 +32,13 @@ function nbTagIndex(n, el) {
 function nbTagElOf(art, n, i) { return $$(NB_TAG_ITEM, art).find(el => nbTagIndex(n, el) === i) || null; }
 function nbTagItemAt(target, art) { const it = target.closest(NB_TAG_ITEM); return it && art.contains(it) && nbTagIndex(findNote(art.dataset.id) || {}, it) >= 0 ? it : null; }
 function nbTagKind(n, i) { const tg = n.tagv[i], t = tg && tg.t && typeById(tg.t); return t ? t.kind : 'libre'; }
+/* un Nombre dessiné (Icônes, Crans, Curseur, Barre…) se règle au toucher, dans le petit pop-up (P-G12) ; un Chiffre s'écrit */
+function nbTagDrawn(n, i) {
+  const tg = n.tagv[i], t = tg && tg.t && typeById(tg.t), o = (t && t.opts) || {};
+  return !!t && t.kind === 'nombre' && (o.forme || 'chiffre') !== 'chiffre' && o.max != null && o.max !== '';
+}
+/* s'écrit directement à sa place : un texte, un nombre en chiffres, une étiquette libre */
+const nbTagTyped = (n, i, item) => ['texte', 'nombre', 'libre'].includes(nbTagKind(n, i)) && !nbTagDrawn(n, i) && !item.matches('.tg-tampon, .tg-bagage');
 
 /* un texte ou un nombre : la valeur devient un petit champ, à sa place */
 function nbTagInPlace(el, n, i) {
@@ -85,7 +92,7 @@ function nbTagEdit(n, art, item, x, y) {
   const kind = nbTagKind(n, i);
   if (kind === 'auto') { toast('Cette étiquette se remplit toute seule.'); return; }
   if (kind === 'lien') { nbCtxOpen(n.id, x, y, { panel: 'tags', tagUI: { mode: 'edit', idx: i } }); return; }
-  if (['texte', 'nombre', 'libre'].includes(kind) && !item.matches('.tg-tampon, .tg-bagage')) {
+  if (nbTagTyped(n, i, item)) {
     const sp = nbTagInPlace(item, n, i); if (!sp) return;
     nbTagChamp = sp;
     sp.focus({ preventScroll: true });
@@ -158,7 +165,7 @@ function nbAfterInline(id) {
   $$(NB_TAG_ITEM, art).forEach(item => {
     const i = nbTagIndex(n, item); if (i < 0) return;
     const kind = nbTagKind(n, i);
-    if (['texte', 'nombre', 'libre'].includes(kind) && !item.matches('.tg-tampon, .tg-bagage')) nbTagInPlace(item, n, i);
+    if (nbTagTyped(n, i, item)) nbTagInPlace(item, n, i);
     else if (kind !== 'auto') item.classList.add('nbtagpick');
   });
   if (!art.querySelector(':scope > .nbctxbtn')) art.insertAdjacentHTML('beforeend', `<button class="nbctxbtn" data-nbctxopen="${id}" aria-label="Style, étiquettes, paramètres" title="Style, étiquettes, paramètres">⋯</button>`);
@@ -194,6 +201,40 @@ persist = function () {
   if (n && n._face === 'verso') { swapFace(n); try { return nbPersist0.apply(this, arguments); } finally { swapFace(n); } }
   return nbPersist0.apply(this, arguments);
 };
+/* pendant la modification sur place (le double-clic), les autocollants se glissent où l'on veut sur la note (P-G10b) ;
+   tiré hors de la note, un autocollant se décolle (comme dans la note ouverte en grand) */
+let nbStkDrag = null;
+document.addEventListener('pointerdown', e => {
+  const el = INL.id && e.target.closest && e.target.closest('#view .note.inl .stk'); if (!el || e.button > 0) return;
+  const art = el.closest('article.note'), n = findNote(art.dataset.id), st = n && (n.stickers || [])[+el.dataset.si]; if (!st) return;
+  e.preventDefault(); e.stopPropagation();
+  nbStkDrag = { n, st, el, art, pid: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false };
+  try { el.setPointerCapture(e.pointerId); } catch (er) { /* rien */ }
+  el.classList.add('nbstkon');
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = nbStkDrag; if (!d || e.pointerId !== d.pid) return;
+  if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 3) return;
+  d.moved = true;
+  const r = d.art.getBoundingClientRect();
+  d.st.x = (e.clientX - r.left) / r.width * 100; d.st.y = (e.clientY - r.top) / r.height * 100;
+  d.el.style.left = d.st.x + '%'; d.el.style.top = d.st.y + '%';
+  d.el.style.opacity = d.st.x < -8 || d.st.x > 108 || d.st.y < -8 || d.st.y > 108 ? .35 : '';
+});
+function nbStkEnd(e) {
+  const d = nbStkDrag; if (!d || e.pointerId !== d.pid) return;
+  nbStkDrag = null; d.el.classList.remove('nbstkon');
+  if (!d.moved) return;
+  const st = d.st;
+  if (st.x < -8 || st.x > 108 || st.y < -8 || st.y > 108) {
+    d.n.stickers.splice(d.n.stickers.indexOf(st), 1); touch(d.n); persist(); reInline(d.n.id); toast('Autocollant décollé.'); return;
+  }
+  st.x = Math.round(st.x * 10) / 10; st.y = Math.round(st.y * 10) / 10;
+  touch(d.n); persist();
+}
+document.addEventListener('pointerup', nbStkEnd);
+document.addEventListener('pointercancel', nbStkEnd);
+
 /* toucher une étiquette pendant la modification : son petit pop-up ; toucher dans ce pop-up ne termine pas la modification */
 document.addEventListener('click', e => {
   const it = INL.id && e.target.closest('.note.inl .nbtagpick'); if (!it) return;
@@ -203,7 +244,8 @@ document.addEventListener('click', e => {
 window.addEventListener('pointerdown', e => { if (INL.id && e.target.closest && e.target.closest('.nbpop')) e.stopPropagation(); }, true);
 
 /* ============ le menu de la note ============ */
-const NB_CTX_STYLE = [['presets', 'Presets'], ['fond', 'Fond'], ['contour', 'Contour'], ['stickers', 'Autocollants']];
+/* Style : trois onglets (0.7.0) — Fond et Contour sur le même onglet (Fond en haut, Contour dessous) */
+const NB_CTX_STYLE = [['presets', 'Presets'], ['fondcontour', 'Fond et contour'], ['stickers', 'Autocollants']];
 const NB_CTX_PARAM = [['reglages', 'Réglages'], ['range', 'Rangement']];
 /* au lever du doigt après l'appui long, le téléphone envoie un « clic » : il tomberait sur le voile du menu, qui vient
    d'apparaître, et le refermerait. Les clics hors du menu sont ignorés un court instant après son ouverture. */
@@ -221,36 +263,37 @@ function nbCtxOpen(id, x, y, o = {}) {
 window.nbCtxOpen = nbCtxOpen;
 function nbCtxHTML() {
   const n = form.note, P = form.panel;
-  const name = (n.titre || refTitle({ k: 'note', id: n.id }) || '').trim();
   const close = `<button class="x" data-close aria-label="Fermer" title="Fermer">${ICON.close(13)}</button>`;
+  /* le petit menu (0.7.0, P-G1) : la recherche d'étiquettes (et le ✕ au bout de sa ligne), les étiquettes proposées, un
+     trait, Étiquettes ›, Style ›, Paramètres ›, puis Ouvrir en grand, Mettre à la corbeille ; toutes les lignes au même
+     style. La recherche : note.js (nbNoSearchHTML, nbNoPropsHTML). */
   if (!P) {
-    const nt = (n.tagv || []).length;
-    return `<div class="pop nbctxin"><div class="nbctxh"><span class="nbctxt">${esc(name || 'La note')}</span>${close}</div>
-      <button class="nbctxcat" data-nbctxp="presets"><span>Style</span><small>presets · fond · contour · autocollants</small><i aria-hidden="true">›</i></button>
-      <button class="nbctxcat" data-nbctxp="tags"><span>Étiquettes</span><small>${nt ? nt + (nt > 1 ? ' étiquettes' : ' étiquette') : 'aucune'}</small><i aria-hidden="true">›</i></button>
-      <button class="nbctxcat" data-nbctxp="reglages"><span>Paramètres</span><small>réglages · largeur · rangement</small><i aria-hidden="true">›</i></button>
-      <div class="nbctxbas"><button class="nbctxlow" data-nbctxbig>Ouvrir en grand</button><button class="nbctxlow" data-del>Mettre à la corbeille</button></div></div>`;
+    const row = (attr, mot, sub) => `<button class="nbctxrow" ${attr}><span>${mot}</span>${sub ? '<i aria-hidden="true">›</i>' : ''}</button>`;
+    return `<div class="pop nbctxin nbctxmenu"><div class="nbctxq">${nbNoSearchHTML('ctx')}${close}</div>
+      <div class="nbnoprops" data-nbnoprops="ctx">${nbNoPropsHTML('ctx')}</div><div class="nbctxsep"></div>
+      ${row('data-nbctxp="tags"', 'Étiquettes', true)}${row('data-nbctxp="presets"', 'Style', true)}${row('data-nbctxp="reglages"', 'Paramètres', true)}
+      <div class="nbctxgap"></div>${row('data-nbctxbig', 'Ouvrir en grand')}${row('data-del', 'Mettre à la corbeille')}</div>`;
   }
-  const cat = NB_CTX_STYLE.some(t => t[0] === P) ? 'Style' : P === 'tags' ? 'Étiquettes' : 'Paramètres';
+  const cat = NB_CTX_STYLE.some(t => t[0] === P) || P === 'fond' || P === 'contour' ? 'Style' : P === 'tags' ? 'Étiquettes' : 'Paramètres';
   const tabs = cat === 'Style' ? NB_CTX_STYLE : cat === 'Paramètres' ? NB_CTX_PARAM : [];
-  const cur = P === 'move' ? 'range' : P;
+  const cur = P === 'move' ? 'range' : P === 'fond' || P === 'contour' ? 'fondcontour' : P;
   /* le panneau du formulaire, sans son cadre de pop-up (le menu a déjà le sien) */
-  let body = popHTML().replace(' data-ink="pop"', '').replace('class="ink pop"', 'class="pop"');
+  let body = cur === 'fondcontour' ? nbNoFondContourHTML(n) : popHTML().replace(' data-ink="pop"', '').replace('class="ink pop"', 'class="pop"');
   if (P === 'reglages') body = `<div class="rgsec nbctxspan"><span class="k2">Largeur dans la grille</span><div class="famrow">${[1, 2, 3].map(k => `<button class="famb" data-setspan="${k}" aria-current="${(n.span || 1) === k}">${k} colonne${k > 1 ? 's' : ''}</button>`).join('')}</div></div>` + body;
   if (P === 'range') { const d = destLabel(form.dest); body = `<div class="nbctxici"><span class="k2">Rangée</span> ${d.small ? `<small>${esc(d.small)}</small> ` : ''}<span>${esc(d.text)}</span>${typeof nbAussiHTML === 'function' ? nbAussiHTML(n) : ''}</div>` + body; }
-  if (P === 'stickers') body += '<p class="hint">Pour déplacer un autocollant sur la note : « Ouvrir en grand ».</p>';
   return `<div class="pop nbctxin"><div class="nbctxh"><button class="nbctxback" data-nbctxback aria-label="Revenir au menu">‹ ${cat}</button>${close}</div>
-    ${tabs.length ? `<div class="nbctxtabs">${tabs.map(([k, v]) => `<button data-nbctxp="${k}" aria-current="${cur === k}">${v}</button>`).join('')}</div>` : ''}
+    ${tabs.length ? `<div class="nbctxtabs">${nbTabs('data-nbctxp', tabs, cur)}</div>` : ''}
     <div class="nbctxbody">${body}</div></div>`;
 }
 /* sur PC, le menu se pose au pointeur, sans sortir de l'écran ; au téléphone, c'est une feuille du bas */
 function nbCtxPlace() {
+  sheet.classList.toggle('nbctxroot', !!form.ctx && !form.panel);
   if (!form.ctx || isPhone()) { sheet.style.left = sheet.style.top = ''; return; }
   const r = app.getBoundingClientRect(), w = sheet.offsetWidth, h = sheet.offsetHeight;
   const x = Math.max(12, Math.min(form.ctx.x - r.left, r.width - w - 12)), y = Math.max(12, Math.min(form.ctx.y - r.top, r.height - h - 12));
   sheet.style.left = x + 'px'; sheet.style.top = y + 'px';
 }
-function nbCtxOff() { sheet.classList.remove('nbctx'); app.classList.remove('nbctxon'); sheet.style.left = sheet.style.top = ''; }
+function nbCtxOff() { sheet.classList.remove('nbctx', 'nbctxroot'); app.classList.remove('nbctxon'); sheet.style.left = sheet.style.top = ''; }
 /* la note sur la page suit tout de suite ce qu'on règle dans le menu */
 function nbNoteRefresh(n) {
   const els = $$(`#view article.note[data-id="${n.id}"]`); if (!els.length) return;
@@ -320,24 +363,31 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-gestes">
 .nbctxin .pop { position: static; width: auto; max-width: none; max-height: none; padding: 2px 0 0; overflow: visible; }
 .nbctxin .pop > .k:first-child, .nbctxin .popok { display: none; }
 .nbctxh { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; min-height: 36px; }
-.nbctxt { font-family: var(--f-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; opacity: .55; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nbctxback { font-family: var(--f-title); font-size: 21px; padding: 4px 8px 4px 0; min-height: 40px; }
-.nbctxcat { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 12px 2px; border-bottom: 1px solid var(--ink-18); text-align: left; min-height: 52px; }
-.nbctxcat span { font-family: var(--f-title); font-size: 21px; }
-.nbctxcat small { flex: 1; font-family: var(--f-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .5; }
-.nbctxcat i { font-style: normal; opacity: .5; font-size: 20px; }
-.nbctxbas { margin-top: 8px; }
-.nbctxlow { display: block; width: 100%; text-align: left; padding: 10px 2px; font-size: 15px; opacity: .72; min-height: 42px; }
-.nbctxlow:hover, .nbctxcat:hover { opacity: 1; }
-.nbctxtabs { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 10px; }
-.nbctxtabs button { font-size: 15.5px; padding: 6px 0; opacity: .5; min-height: 38px; }
-.nbctxtabs button[aria-current="true"] { opacity: 1; text-decoration: underline; text-underline-offset: 5px; }
+/* le petit menu : étroit, de la même largeur au PC et au téléphone (en bas de l'écran) ; toutes les lignes au même style */
+#app #sheet.nbctx.nbctxroot { width: 240px; }
+#app #sheet.nbctx.nbctxroot > .sin { padding: 14px 18px 16px; }
+#app.phone #sheet.nbctx.nbctxroot { left: calc(50% - 120px); right: auto; bottom: 12px; }
+.nbctxq { display: flex; align-items: center; gap: 6px; }
+.nbctxq > .x { width: 22px; height: 22px; opacity: .6; padding: 0; display: grid; place-items: center; flex: none; }
+.nbctxq > .x svg { width: 12px; height: 12px; }
+.nbctxsep { height: 1px; background: color-mix(in srgb, currentColor 12%, transparent); margin: 10px 0 6px; }
+.nbctxgap { height: 6px; }
+.nbctxrow { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 5px 2px; font-size: 14.5px; opacity: .85; text-align: left; }
+.nbctxrow i { font-style: normal; opacity: .5; }
+.nbctxrow:hover { opacity: 1; }
+#app.phone .nbctxrow { padding: 7px 2px; }
+.nbctxtabs { margin: 0 0 14px; }
+.nbctxtabs .nbtab { font-size: 15.5px; }
 .nbctxspan { margin-bottom: 8px; }
 .nbctxici { margin-bottom: 10px; font-size: 15px; }
 .nbctxici small { font-family: var(--f-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; opacity: .55; }
 /* une étiquette qu'on modifie à sa place */
 .nbtv { outline: none; border-bottom: 1px dashed currentColor; min-width: 2ch; display: inline-block; white-space: pre-wrap; cursor: text; }
 .nbtv:empty::before { content: '…'; opacity: .4; }
+.note.inl > .stks { z-index: 6; }
+.note.inl .stk { pointer-events: auto; outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent); outline-offset: 3px; border-radius: 4px; cursor: grab; touch-action: none; }
+.note.inl .stk.nbstkon { cursor: grabbing; }
 .note.inl .nbtagpick { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 /* le bouton ⋯ de la modification sur place, à côté de « Ouvrir en grand » */
 .note .nbctxbtn { position: absolute; right: 0; top: -30px; z-index: 4; font-size: 18px; line-height: 1; padding: 2px 8px 6px; min-width: 38px; min-height: 28px; background: var(--paper); color: var(--ink); }

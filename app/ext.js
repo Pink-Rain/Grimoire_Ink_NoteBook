@@ -212,17 +212,33 @@ function nbSettingsExtra() {
   }
   return h;
 }
+/* P-H1 : Thème, Espacement des notes (juste sous le thème), Animations de l’encre et Vitesse (sur une ligne au PC, l'une sous
+   l'autre au téléphone ; Vitesse seulement si les animations ne sont pas « Aucune »), Synchronisation, Mises à jour.
+   Vitesse et Espacement : un curseur à crans (nbNotch, habit.js), le cran choisi clair, les autres pâles. */
 function openSettings() {
-  const t = currentTheme();
+  const t = currentTheme(), sec = (k, body, cls) => `<div class="sec${cls ? ' ' + cls : ''}"><span class="k">${k}</span>${body}</div>`;
+  const speed = settings.anim === 'off' ? '' : sec('Vitesse', nbNotch('data-speed', [['rapide', 'Rapide'], ['normale', 'Normale'], ['lente', 'Lente']], settings.animSpeed || 'normale'), 'nbrgv');
   const html = `<div class="shead"><h2>Réglages</h2><button class="x" data-close aria-label="Fermer">${ICON.close(15)}</button></div>
-    <div class="sec"><span class="k">Thème</span><div class="chips">${[['papier', 'Papier'], ['nuit', 'Nuit'], ['cafe', 'Café']].map(([k, v]) => `<button class="chip" data-theme-set="${k}" aria-pressed="${t === k}">${v}</button>`).join('')}</div></div>
-    <div class="sec"><span class="k">Animations de l’encre</span><div class="chips">${[['on', 'Normale'], ['encre', 'Encre'], ['off', 'Aucune']].map(([k, v]) => `<button class="chip" data-anim="${k}" aria-pressed="${settings.anim === k}">${v}</button>`).join('')}</div></div>
-    ${settings.anim === 'off' ? '' : `<div class="sec"><span class="k">Vitesse</span><div class="chips">${[['rapide', 'Rapide'], ['normale', 'Normale'], ['lente', 'Lente']].map(([k, v]) => `<button class="chip" data-speed="${k}" aria-pressed="${(settings.animSpeed || 'normale') === k}">${v}</button>`).join('')}</div></div>`}
-    <div class="sec"><span class="k">Espacement des notes</span><div class="chips">${NB_GAPS.map(([k, v]) => `<button class="chip" data-nbgap="${k}" aria-pressed="${(settings.nbGap || 'normal') === k}">${v}</button>`).join('')}</div></div>
+    ${sec('Thème', `<div class="chips">${[['papier', 'Papier'], ['nuit', 'Nuit'], ['cafe', 'Café']].map(([k, v]) => `<button class="chip" data-theme-set="${k}" aria-pressed="${t === k}">${v}</button>`).join('')}</div>`)}
+    ${sec('Espacement des notes', nbNotch('data-nbgap', NB_GAPS.map(([k, v]) => [k, v]), settings.nbGap || 'normal'), 'nbrge')}
+    <div class="nbrgrow">${sec('Animations de l’encre', `<div class="chips">${[['on', 'Normale'], ['encre', 'Encre'], ['off', 'Aucune']].map(([k, v]) => `<button class="chip" data-anim="${k}" aria-pressed="${settings.anim === k}">${v}</button>`).join('')}</div>`)}${speed}</div>
     ${nbSettingsExtra()}`;
   if (sheetKind === 'settings') { setSheet(html); return; }
   openSheet('settings', html);
 }
+document.head.insertAdjacentHTML('beforeend', `<style id="nb-reglages-app">
+/* les curseurs à crans des Réglages : chaque mot centré sous son cran (P-H1) */
+#sheet .nbrge .nbnotch { width: 300px; max-width: 100%; padding: 4px 0 2px; }
+#sheet .nbrgv .nbnotch { width: 230px; max-width: 100%; padding: 4px 0 2px; }
+#sheet .nbrge .nbntrack, #sheet .nbrge .nbnlabels, #sheet .nbrgv .nbntrack, #sheet .nbrgv .nbnlabels { margin: 0 calc(50% / var(--n)); }
+#sheet .nbrge .nbnl, #sheet .nbrgv .nbnl { transform: translateX(-50%) !important; margin-left: 0 !important; }
+#sheet .nbrge .nbnknob, #sheet .nbrgv .nbnknob { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+#sheet .nbrge .nbnl:not(.on), #sheet .nbrgv .nbnl:not(.on) { opacity: .5; }
+.nbrgrow { display: flex; align-items: flex-start; gap: 44px; margin-top: 20px; }
+.nbrgrow > .sec { margin-top: 0; }
+#app.phone .nbrgrow { display: grid; gap: 0; margin-top: 0; }
+#app.phone .nbrgrow > .sec { margin-top: 20px; }
+</style>`);
 function nbRefreshSettings() { if (sheetKind === 'settings') { openSettings(); if (window.inkify) inkify(document.getElementById('sheet')); } }
 
 /* ---------- les mises à jour ---------- */
@@ -278,7 +294,9 @@ window.nbBack = function () {
   /* l'Atelier d'un chapitre ramène au chapitre ; un chapitre, à celui qui le contient (ou au livre) */
   if (state.view === 'tags' && state.nbAtChap && nodeById(state.nbAtChap)) { nbGoChap(state.nbAtChap); return true; }
   if (state.view === 'chap') { const c = nodeById(state.chap); if (c && c.parentId) { nbGoChap(c.parentId); return true; } }
-  if (state.view !== 'library' && state.view !== 'book' && bookById(state.book)) { state.view = 'book'; render(); return true; }
+  /* Notes griffonnées (et son « Où le ranger ? ») : ce n'est pas un livre, on revient à la bibliothèque */
+  if ((state.view === 'draft' || state.view === 'tri') && state.nbDraftBook === 'b-griffonnees') { state.view = 'library'; render(); return true; }
+  if (state.view !== 'library' && state.view !== 'book' && bookById(state.book) && state.book !== 'b-griffonnees') { state.view = 'book'; render(); return true; }
   if (state.view !== 'library') { state.view = 'library'; render(); return true; }
   return false;
 };

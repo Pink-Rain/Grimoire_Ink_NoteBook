@@ -248,7 +248,7 @@ function nbCondShort(c) {
   const val = op === 'eq' || op === 'toutes' ? nbVals(c).map(lab).join(op === 'toutes' ? ' + ' : ', ') + (c.precis ? ' › ' + c.precis : '') : op === 'niv' ? nbVals(c).map(x => echLabel(o, +x)).join(', ') + (c.precis ? ' · ' + c.precis : '')
     : op === 'plus' ? '> ' + (c.val ?? '…') : op === 'moins' ? '< ' + (c.val ?? '…') : op === 'egal' || op === 'neq' ? '= ' + (c.val ?? '…') : op === 'min' ? '≥ ' + (c.val || 1)
       : op === 'entre' ? (t.kind === 'nombre' || t.kind === 'note' ? `${c.val ?? '…'} à ${c.val2 ?? '…'}` : 'entre deux dates') : op === 'emin' ? '≥ ' + echLabel(o, +c.val || 1) : op === 'eeq' ? echLabel(o, +c.val || 1)
-        : op === 'contient' || op === 'commence' || op === 'exact' ? '« ' + (c.val || '…') + ' »' : op === 'lie' ? (c.val ? refTitle(c.val) : '') : op === 'jour' ? NB_JOURS[(+c.val || 1) - 1] : op === 'a' ? ''
+        : op === 'contient' || op === 'commence' || op === 'exact' ? '« ' + (c.val || '…') + ' »' : op === 'lie' ? 'liée à' + (c.val ? ' « ' + refTitle(c.val) + ' »' : '…') : op === 'jour' ? NB_JOURS[(+c.val || 1) - 1] : op === 'a' ? ''
           : ((nbOpsOf(c).find(x => x[0] === op) || [, ''])[1] || '').replace('N ', N + ' ').toLowerCase();
   return t.name + (val ? ' · ' + val : '');
 }
@@ -411,24 +411,33 @@ function nbTypesAt(pg) {
   const up = pathOf(pg.id).map(c => c.id);
   return db.tagTypes.filter(t => !t.deleted && t.bookId === pg.bookId && (t.nodeId == null || up.includes(t.nodeId)));
 }
+/* l'onglet Règle de « Réglages de la page » (0.7.0, planches P-D1 à P-D8) : le mode en menu déroulant (chaque mode avec son ⓘ),
+   la phrase de la règle dans le ⓘ à côté ; Liée et Miroir : les trois tiroirs ; Reflet : chercher la page */
+const NB_RMODES = [['', 'Aucune'], ['lie', 'Liée'], ['miroir', 'Miroir'], ['reflet', 'Reflet']];
+const NB_RMODE_I = {
+  lie: 'Reçoit les notes qui suivent sa règle : elles changent de page d’elles-mêmes.',
+  miroir: 'Montre aussi les notes qui suivent sa règle, sans les déplacer : elles restent rangées dans leur page.',
+  reflet: 'Montre exactement les notes d’une autre page ; ce qu’on écrit ici va dans cette page-là.',
+};
 function nbRuleHTML(pg) {
-  const r = pg.rule || {}, mode = r.mode || '', fam = nbFamR;
-  let h = `<span class="k">Règle de « ${esc(pg.title || 'Page sans nom')} »</span>${fam([['', 'Aucune'], ['lie', 'Liée'], ['miroir', 'Miroir'], ['reflet', 'Reflet']], 'data-nbrmode', v => v === mode)}`;
-  if (!mode) return h + `<p class="hint">Une page liée reçoit les notes qui suivent sa règle (elles changent de page d’elles-mêmes). Une page miroir montre aussi, sans les déplacer, les notes qui la suivent. Un reflet montre exactement les notes d’une autre page.</p>`;
+  const r = pg.rule || {}, mode = r.mode || '', fam = nbFamR, txt = nbRuleText(pg) || NB_RMODE_I[mode] || '';
+  let h = `<div class="nbline nbrmode">${nbRgSelI('data-nbrmode', NB_RMODES, mode, NB_RMODE_I)}${txt ? nbI(txt) : ''}</div>`;
+  if (!mode) return h;
   if (mode === 'reflet') {
-    const ps = db.nodes.filter(p => p.kind === 'page' && !p.deleted && p.id !== pg.id && p.bookId === pg.bookId && !(p.rule && p.rule.mode === 'reflet'));
-    return h + `<p class="nbphrase">${esc(nbRuleText(pg) || 'Reflet de… (choisis la page)')}</p><span class="k2">La page</span>${fam(ps.map(p => [p.id, p.title || 'Page sans nom']), 'data-nbrrefl', v => v === r.page)}
-      <p class="hint">Ce qu’on écrit ici va dans cette page-là, et ce qu’on y change se voit des deux côtés.</p>`;
+    const ex = db.nodes.filter(p => p.kind === 'page' && (p.id === pg.id || (p.rule && p.rule.mode === 'reflet'))).map(p => p.id), t = r.page && nodeById(r.page);
+    return h + nbRgField('La page', (t && !t.deleted ? `<div class="nbchips2"><span class="nbchip2 on"><span>${esc(t.title || 'Page sans nom')}</span></span></div>` : '')
+      + nbFindHTML('page', 'data-nbrrefl', { book: pg.bookId, exclude: ex, cur: t ? [t.id] : [], max: 5, key: 'nbrrefl' }), 'Ce qu’on écrit ici va dans cette page-là, et ce qu’on y change se voit des deux côtés.');
   }
   if (mode === 'lie') {
     const ups = pathOf(pg.id).slice().reverse(), sis = nbSistersLie(pg);
-    if (sis.length) h += `<span class="k2">Régler</span>${fam([['0', 'Cette page'], ['1', `Tout le groupe (${sis.length + 1} pages)`]], 'data-nbrgroupe', v => !!(nbPop && nbPop.groupe) === (v === '1'))}${nbPop && nbPop.groupe ? '<p class="hint">« Prend les notes de » et l’aperçu valent pour toutes les pages liées de ce chapitre ; chaque page garde sa propre phrase.</p>' : ''}`;
-    h += `<span class="k2">Reçoit</span>${fam([['0', 'Les notes qui…'], ['1', 'Tout le reste']], 'data-nbrreste', v => !!r.reste === (v === '1'))}`;
-    if (r.reste) return h + `<p class="nbphrase">${esc(nbRuleText(pg))}</p><p class="hint">Les notes de ses pages sœurs liées qui ne vont sur aucune d’elles viennent ici : c’est le tiroir « divers ».</p>${nbApercuHTML(pg)}`;
-    h += `<span class="k2">Prend les notes de</span>${fam([['soeurs', 'Ses pages sœurs'], ...ups.map(c => [c.id, 'Tout « ' + (c.title || 'Chapitre sans nom') + ' »']), ['livre', 'Tout le livre']], 'data-nbrscope', v => (r.scope || 'soeurs') === v)}`;
-  } else h += `<span class="k2">Où chercher</span>${fam([['parent', 'Ce chapitre'], ['livre', 'Tout le livre'], ['tous', 'Tous les livres']], 'data-nbrscope', v => (r.scope || 'parent') === v)}`;
+    if (sis.length) h += nbRgField('Régler', fam([['0', 'Cette page'], ['1', `Tout le groupe (${sis.length + 1} pages)`]], 'data-nbrgroupe', v => !!(nbPop && nbPop.groupe) === (v === '1')), '« Prend les notes de » et l’aperçu valent pour toutes les pages liées de ce chapitre ; chaque page garde sa propre phrase.');
+    h += nbRgField('Reçoit', `<div class="nbline">${fam([['0', 'Les notes qui…'], ['1', 'Tout le reste']], 'data-nbrreste', v => !!r.reste === (v === '1'))}${nbI('Tout le reste : les notes de ses pages sœurs liées qui ne vont sur aucune d’elles viennent ici ; c’est le tiroir « divers ».')}</div>`);
+    if (r.reste) return h + nbApercuHTML(pg);
+    h += nbRgField('Prend les notes de', fam([['soeurs', 'Ses pages sœurs'], ...ups.map(c => [c.id, 'Tout « ' + (c.title || 'Chapitre sans nom') + ' »']), ['livre', 'Tout le livre']], 'data-nbrscope', v => (r.scope || 'soeurs') === v),
+      'Si plusieurs pages liées conviennent à une note, la plus haute dans le sommaire la garde. Une note posée ici à la main prend la valeur de la page quand c’est possible.');
+  } else h += nbRgField('Où chercher', fam([['parent', 'Ce chapitre'], ['livre', 'Tout le livre'], ['tous', 'Tous les livres']], 'data-nbrscope', v => (r.scope || 'parent') === v));
   h += nbRegardHTML(r, { b: bookById(pg.bookId), types: mode === 'miroir' && r.scope === 'tous' ? db.tagTypes.filter(t => !t.deleted) : nbTypesAt(pg), here: true }, nbRuleLead(pg));
-  if (mode === 'lie') h += `<p class="hint">Si plusieurs pages liées conviennent à une note, la plus haute dans le sommaire la garde. Une note posée ici à la main prend la valeur de la page quand c’est possible.</p>` + nbApercuHTML(pg);
+  if (mode === 'lie') h += nbApercuHTML(pg);
   return h;
 }
 /* l'aperçu : avant de bouger quoi que ce soit, on dit combien de notes changeraient de page */
@@ -438,37 +447,29 @@ function nbApercuHTML(pg) {
   return `<div class="nbapercu"><p>${k > 1 ? k + ' notes vont changer de page.' : 'Une note va changer de page.'}</p><div class="famrow"><button class="famb" data-nbrapply="tout">Aussi celles déjà là</button><button class="famb" data-nbrapply="prochaines">Seulement les prochaines</button></div></div>`;
 }
 const nbSistersLie = pg => db.nodes.filter(q => q !== pg && q.kind === 'page' && !q.deleted && q.bookId === pg.bookId && (q.parentId || null) === (pg.parentId || null) && q.rule && q.rule.mode === 'lie');
-function nbRuleOpen(anchor, pg) {
-  pg.rule = pg.rule || {};
-  nbPopOpen(anchor, ''); nbPop.page = pg; nbPop.edit = null;
-  if (pg.rule.mode === 'lie' || pg.rule.mode === 'miroir') nbRegardBind(pg.rule, () => nbRuleChanged(pg));
-  nbPopFill(nbRuleHTML(pg));
-}
+/* la règle s'ouvre maintenant dans « Réglages de la page », onglet Règle (pages.js) */
+function nbRuleOpen(anchor, pg) { nbPageSetOpen(anchor, pg, 'regle'); }
 function nbRuleChanged(pg, decided) {
   const r = pg.rule || {};
   if (!r.mode) delete pg.rule;
   else if (r.mode === 'lie' && !decided) { r.attente = false; r.attente = nbRulePreview(pg) > 0; r.depuis = null; }
   touch(pg); nbRehome(); persist();
   const y = view.scrollTop; render(); view.scrollTop = y;
-  const a = $(`[data-nbrule="${pg.id}"]`, view); if (a && nbPop) nbPop.anchor = a;
-  if (nbPop) {
-    pg.rule = pg.rule || {};
-    if (pg.rule.mode === 'lie' || pg.rule.mode === 'miroir') nbRegardBind(pg.rule, () => nbRuleChanged(pg)); else { nbPop.R = null; nbPop.cond = null; }
-    nbPopFill(nbRuleHTML(pg));
-  }
+  if (nbPop && nbPop.pgset === pg) nbPageSetFill();
 }
 document.addEventListener('click', e => {
   if (!nbPop || !nbPop.page || !nbPop.el.contains(e.target)) return;
   const b = e.target.closest('button'); if (!b) return;
-  const pg = nbPop.page, r = pg.rule = pg.rule || {}, d = b.dataset;
+  const pg = nbPop.page, d = b.dataset;
+  if (d.nbrgroupe == null && d.nbrmode == null && !d.nbrscope && d.nbrreste == null && !d.nbrrefl && !d.nbrapply) return;
+  const r = pg.rule = pg.rule || {};
   const all = nbPop.groupe && r.mode === 'lie' ? [pg, ...nbSistersLie(pg)] : [pg];
-  if (d.nbrgroupe != null) { nbPop.groupe = d.nbrgroupe === '1'; return nbPopFill(nbRuleHTML(pg)); }
-  if (d.nbrmode != null) { r.mode = d.nbrmode || null; r.scope = null; r.reste = false; nbPop.edit = null; }
+  if (d.nbrgroupe != null) { nbPop.groupe = d.nbrgroupe === '1'; if (!r.mode) delete pg.rule; return nbPageSetFill(); }
+  if (d.nbrmode != null) { if ((r.mode || '') === d.nbrmode) { if (!r.mode) delete pg.rule; return; } r.mode = d.nbrmode || null; r.scope = null; r.reste = false; nbPop.edit = null; }
   else if (d.nbrscope) { all.forEach(p => { if (p.rule && !p.rule.reste) { p.rule.scope = d.nbrscope; touch(p); } }); if (all.length > 1) { all.forEach(p => { if (p !== pg && p.rule) p.rule.attente = false; }); } }
   else if (d.nbrreste) r.reste = d.nbrreste === '1';
   else if (d.nbrrefl) r.page = d.nbrrefl;
   else if (d.nbrapply) { const dep = d.nbrapply === 'prochaines' ? new Date().toISOString() : null; all.forEach(p => { if (p.rule) { p.rule.attente = false; p.rule.depuis = dep; touch(p); } }); return nbRuleChanged(pg, true); }
-  else return;
   nbRuleChanged(pg);
 });
 
@@ -632,26 +633,30 @@ const nbWaiting = n => !!n.until && n.until > nbISO(new Date());
 const nbRevenue = n => !!n.until && !nbWaiting(n) && !n.nbBack;
 
 /* ============ ce que montre une page ============ */
-/* ses notes (sauf celles qui attendent) ; un miroir, aussi celles qui suivent sa règle ; un reflet, celles de l'autre page */
+/* ses notes (sauf celles qui attendent) ; un miroir, aussi celles qui suivent sa règle ; une page liée, aussi celles de ses sœurs
+   qui suivent sa règle ; un reflet, celles de l'autre page. 0.7.0 : toutes mêlées et rangées ensemble selon l'Ordre de la page
+   (nbSortPage, reglages.js : « À la main », chaque page retient la place de chaque note qu'elle montre) ; les revenues d'abord. */
 function nbPageNotes(pg, depth = 0) {
   const r = pg.rule;
-  if (r && r.mode === 'reflet') { const t = nodeById(r.page); if (t && !t.deleted && t.id !== pg.id && depth < 3) return nbPageNotes(t, depth + 1); }
-  const own = notesOf(pg.id).filter(n => !nbWaiting(n));
-  let out = own;
-  if (r && r.mode === 'miroir' && nbReadyR(r)) {
-    let pages;
-    if (r.scope === 'tous') pages = db.nodes.filter(p => p.kind === 'page' && !p.deleted);
-    else if (r.scope === 'livre') pages = pagesOf(pg.bookId);
-    else { const parent = pg.parentId; pages = parent ? [nodeById(parent), ...nbDescendants(nodeById(parent))].filter(x => x && x.kind === 'page') : pagesOf(pg.bookId).filter(p => !p.parentId); }
-    const ids = new Set(pages.map(p => p.id)), ctx = { page: pg };
-    const mirrored = db.notes.filter(n => !n.deleted && !nbWaiting(n) && n.pageId !== pg.id && ids.has(n.pageId) && nbMatchR(n, r, ctx)).sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-    out = [...own, ...mirrored];
+  let out = null;
+  if (r && r.mode === 'reflet') { const t = nodeById(r.page); if (t && !t.deleted && t.id !== pg.id && depth < 3) out = nbPageNotes(t, depth + 1); }
+  if (!out) {
+    out = notesOf(pg.id).filter(n => !nbWaiting(n));
+    const seen = new Set(out), add = n => { if (!seen.has(n)) { seen.add(n); out.push(n); } };
+    if (r && r.mode === 'miroir' && nbReadyR(r)) {
+      let pages;
+      if (r.scope === 'tous') pages = db.nodes.filter(p => p.kind === 'page' && !p.deleted);
+      else if (r.scope === 'livre') pages = pagesOf(pg.bookId);
+      else { const parent = pg.parentId; pages = parent ? [nodeById(parent), ...nbDescendants(nodeById(parent))].filter(x => x && x.kind === 'page') : pagesOf(pg.bookId).filter(p => !p.parentId); }
+      const ids = new Set(pages.map(p => p.id)), ctx = { page: pg };
+      db.notes.forEach(n => { if (!n.deleted && !nbWaiting(n) && n.pageId !== pg.id && ids.has(n.pageId) && nbMatchR(n, r, ctx)) add(n); });
+    }
+    if (r && r.mode === 'lie' && !r.reste && nbReadyR(r) && !r.attente) {
+      const others = new Set(db.nodes.filter(q => q.kind === 'page' && !q.deleted && q.id !== pg.id && q.bookId === pg.bookId && q.rule && q.rule.mode === 'lie').map(q => q.id)), ctx = { page: pg };
+      db.notes.forEach(n => { if (!n.deleted && !nbWaiting(n) && others.has(n.pageId) && nbMatchR(n, r, ctx)) add(n); });
+    }
   }
-  if (r && r.mode === 'lie' && !r.reste && nbReadyR(r) && !r.attente) {
-    const others = new Set(db.nodes.filter(q => q.kind === 'page' && !q.deleted && q.id !== pg.id && q.bookId === pg.bookId && q.rule && q.rule.mode === 'lie').map(q => q.id)), ctx = { page: pg };
-    const aussi = db.notes.filter(n => !n.deleted && !nbWaiting(n) && others.has(n.pageId) && nbMatchR(n, r, ctx));
-    out = [...out, ...aussi];
-  }
+  if (typeof nbRgTidy === 'function') nbRgTidy(pg, out);
   out = typeof nbSortPage === 'function' ? nbSortPage(pg, out) : out;
   return [...out.filter(nbRevenue), ...out.filter(n => !nbRevenue(n))];   /* les notes revenues d'abord */
 }
