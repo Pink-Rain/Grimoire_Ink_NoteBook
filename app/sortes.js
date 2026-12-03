@@ -248,11 +248,19 @@ function nbMomentDay(t, v) {
 
 /* ============ l'affichage d'une valeur ============ */
 const nbChoixLabel = (t, id) => ((t.values || []).find(x => x.id === id) || {}).label || '';
+/* chaque nuance va avec le choix dont elle est le détail : « Presset › Livre · Page, Utilisation › Bujo » */
+const nbPrecisOf = (x, d) => (x.precis || []).some(y => norm(y) === norm(d));
 function nbChoixTxt(t, v, tg) {
-  const ls = (Array.isArray(v) ? v : v ? [v] : []).map(id => nbChoixLabel(t, id)).filter(Boolean);
-  if (!ls.length) return '';
-  const p = tg && (tg.p || []).filter(Boolean);
-  return ls.join(', ') + (p && p.length ? ' › ' + p.join(' › ') : '');
+  const vals = (Array.isArray(v) ? v : v ? [v] : []).map(id => (t.values || []).find(x => x.id === id)).filter(x => x && x.label);
+  if (!vals.length) return '';
+  const p = tg ? (tg.p || []).filter(Boolean) : [], used = new Set();
+  const parts = vals.map(x => { const mine = p.filter(d => nbPrecisOf(x, d)); mine.forEach(d => used.add(d)); return x.label + (mine.length ? ' › ' + mine.join(' · ') : ''); });
+  const rest = p.filter(d => !used.has(d));   /* une nuance qui n'est plus le détail d'aucun choix posé */
+  return parts.join(', ') + (rest.length ? ' › ' + rest.join(' · ') : '');
+}
+/* les nuances d'un choix, à toucher, et « plus précis… » pour en écrire une ; lab : le nom du choix quand il y en a plusieurs */
+function nbPrecisRowHTML(x, p, lab) {
+  return `<div class="nbprecis"><span class="k2">${lab ? esc(x.label) + ' ›' : 'plus précis'}</span>${(x.precis || []).map(d => `<button class="famb" data-nbvp="${esc(d)}" data-nbvpv="${x.id}" aria-current="${p.some(y => norm(y) === norm(d))}">${esc(d)}</button>`).join('')}<input class="nbmd" data-nbv="pnew" data-nbvpv="${x.id}" placeholder="plus précis…" autocomplete="off" enterkeyhint="done"></div>`;
 }
 function nbNombreTxt(t, v) {
   if (v == null || v === '' || Number.isNaN(+v)) return '';
@@ -286,6 +294,12 @@ tagGroups = function (note) {
   const draw = {};
   (note.tagv || []).forEach(tg => { const t = tg.t && typeById(tg.t); if (t && t.kind === 'nombre') { const h = nbNombreHTML(t, tg.v); if (h) draw[t.name + '\u0000' + nbNombreTxt(t, tg.v)] = h; } });
   if (Object.keys(draw).length) Object.values(g).forEach(list => list.forEach(x => { const h = draw[x.name + '\u0000' + x.val]; if (h && !x.html) x.html = h; }));
+  /* les Cases à cocher : dans la zone des étiquettes, leur nom puis la case dessinée, cochée d'un toucher (organiser.js) */
+  (note.tagv || []).forEach((tg, i) => {
+    const t = tg.t && typeById(tg.t); if (!t || t.kind !== 'case') return;
+    const vis = (t.opts && t.opts.visuel) || 'bas', list = g[vis] || g.bas;
+    list.push({ name: t.name, val: tg.v ? 'oui' : 'non', html: `<button type="button" class="nbcasetag" data-nbcasetoggle="${note.id}:${i}" aria-label="${esc(t.name)} : ${tg.v ? 'cochée' : 'pas cochée'}">${nbCaseHTML(!!tg.v, (note.seed || 0) + i)}</button>` });
+  });
   return g;
 };
 typeOptText = function (t) {
@@ -334,9 +348,9 @@ function nbNombreEditHTML(t, v, forAttr) {
 /* un Choix : ses valeurs, ses nuances (« plus précis »), et « Une valeur, puis Entrée » */
 function nbChoixEditHTML(t, tg, forAttr) {
   const v = tg.v, on = id => Array.isArray(v) ? v.includes(id) : v === id, chosen = (t.values || []).filter(x => on(x.id));
-  const nu = [...new Set(chosen.flatMap(x => x.precis || []))], p = tg.p || [];
+  const p = tg.p || [];
   return `<div class="nbchoix" data-nbvfor="${esc(forAttr)}"><div class="famrow">${(t.values || []).map(x => `<button class="famb" data-nbvval="${x.id}" aria-current="${on(x.id)}">${esc(x.label)}</button>`).join('')}</div>
-    ${chosen.length ? `<div class="nbprecis"><span class="k2">plus précis</span>${nu.map(d => `<button class="famb" data-nbvp="${esc(d)}" aria-current="${p.includes(d)}">${esc(d)}</button>`).join('')}<input class="nbmd" data-nbv="pnew" placeholder="plus précis…" autocomplete="off" enterkeyhint="done"></div>` : ''}
+    ${chosen.map(x => nbPrecisRowHTML(x, p, chosen.length > 1)).join('')}
     <label class="field ink" data-ink="line"><input data-nbv="valnew" placeholder="Une valeur, puis Entrée" autocomplete="off" enterkeyhint="done"></label></div>`;
 }
 /* le formulaire de la note : Choix, Nombre et Moment passent par ici */
@@ -365,7 +379,15 @@ document.addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault();
   const t = typeById(X.tg.t), d = b.dataset, tg = X.tg;
   if (d.nbvset != null) { const k = +d.nbvset; tg.v = tg.v === k && (t.opts || {}).forme === 'icones' ? k - 1 : k; }
-  else if (d.nbvval) { const id = d.nbvval; if (t.kind === 'multi') tg.v = (tg.v || []).includes(id) ? tg.v.filter(x => x !== id) : [...(tg.v || []), id]; else { tg.v = tg.v === id ? null : id; tg.p = []; } }
+  else if (d.nbvval) {
+    const id = d.nbvval;
+    if (t.kind === 'multi') {
+      const off = (tg.v || []).includes(id);
+      tg.v = off ? tg.v.filter(x => x !== id) : [...(tg.v || []), id];
+      /* un choix retiré emporte ses nuances (sauf celles d'un autre choix encore posé) */
+      if (off && tg.p) { const x = (t.values || []).find(y => y.id === id), rest = (t.values || []).filter(y => tg.v.includes(y.id)); if (x) tg.p = tg.p.filter(dd => !nbPrecisOf(x, dd) || rest.some(y => nbPrecisOf(y, dd))); }
+    } else { tg.v = tg.v === id ? null : id; tg.p = []; }
+  }
   else if (d.nbvp != null) { const p = tg.p || []; tg.p = p.includes(d.nbvp) ? p.filter(x => x !== d.nbvp) : [...p, d.nbvp]; }
   else if (d.nbvj) { const v = tg.v = { ...(tg.v || {}) }, k = +d.nbvj; v.r = v.r || 'semaine'; v.j = (v.j || []).includes(k) ? v.j.filter(x => x !== k) : [...(v.j || []), k]; if (v.r === 'deux' && !v.d) v.d = nbIsoOf(new Date()); }
   else if (d.nbvr) { const v = tg.v = { ...(tg.v || {}) }; v.r = d.nbvr; if (v.r === 'deux' && !v.d) v.d = nbIsoOf(new Date()); }
@@ -390,10 +412,11 @@ function nbValInput(el, final) {
   }
   else if (f === 'pnew') {
     if (!s) return true;
-    const ids = Array.isArray(tg.v) ? tg.v : tg.v ? [tg.v] : [], v = (t.values || []).find(x => x.id === ids[ids.length - 1]); if (!v) return true;
+    const ids = Array.isArray(tg.v) ? tg.v : tg.v ? [tg.v] : [], vid = el.dataset.nbvpv || ids[ids.length - 1], v = (t.values || []).find(x => x.id === vid); if (!v) return true;
     v.precis = v.precis || []; if (!v.precis.some(x => norm(x) === norm(s))) { v.precis.push(s); t.updatedAt = new Date().toISOString(); syncType(t); }
-    tg.p = [...new Set([...(tg.p || []), s])];
-    nbValChanged(X); nbFocusAfter('pnew'); return true;
+    const s2 = v.precis.find(x => norm(x) === norm(s)) || s;
+    tg.p = [...new Set([...(tg.p || []), s2])];
+    nbValChanged(X); setTimeout(() => { const i = document.querySelector(`[data-nbvfor] [data-nbv="pnew"][data-nbvpv="${v.id}"]`); if (i) i.focus({ preventScroll: true }); }, 30); return true;
   }
   else return false;
   nbValChanged(X);
@@ -535,6 +558,10 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-sortes">
 .nbjours { display: flex; gap: 4px; }
 .nbjour { width: 28px; height: 28px; border-radius: 50%; font-size: 13px; opacity: .5; border: 1px solid transparent; }
 .nbjour.on { opacity: 1; border-color: currentColor; }
+/* 0.7.1 : une valeur longue (plusieurs choix et leurs nuances) va à la ligne au lieu de sortir de la note */
+.note .tgl > span { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+.nbcasetag { padding: 0; line-height: 0; vertical-align: -3px; margin-left: 1px; }
+.nbcasetag .nbcase, .nbcasetag .nbcase svg { width: 15px; height: 15px; }
 .nbprecis { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-left: 14px; }
 .nbprecis .nbmd { width: 8em; font-size: 14px; }
 .nbicotap { display: flex; gap: 4px; }

@@ -98,6 +98,20 @@ Ce que l'app ajoute (`app/`, copié dans `web/`) :
   - `note.js` (G) : le petit menu de la note (recherche d'étiquettes en tête), les onglets de Style et de Paramètres, la note en grand.
   - `autres.js` (H) : Réglages de l'app, Chercher partout, le menu de la bibliothèque, Notes griffonnées (une seule page),
     Pages volantes, Corbeille, « Où le ranger ? ».
+- **0.7.1** :
+  - `boot.js` appelle `render()` une fois tous les fichiers chargés. Sans ça, le premier écran et le menu restaient ceux
+    de la maquette.
+  - Notes griffonnées garde son sceau dans la bibliothèque : `nbGriffon()` est appelé dès `renderLibrary`.
+  - Supprimer un livre (`autres.js`, `nbAutDelBook`) : `book.deleted` et `delBy`, comme pour les chapitres. La Corbeille a
+    une section « Livres ».
+  - Pinceau `data-nbatpage` (`reglages.js`).
+  - Case à cocher dans la zone des étiquettes (`tagGroups`, `sortes.js`). `nbCaseWrap` ne pose plus rien sur le titre.
+  - Les nuances `tg.p` vont avec le choix dont elles sont le détail (`nbPrecisOf`, `nbPrecisRowHTML`).
+  - Mise en forme `nbFmtRun` (`note.js`, remplace `fmtApply` pour taille, couleur et ⌀). Elle enlève aussi les styles en
+    dur de Chrome.
+  - `stripH` décode les entités HTML.
+  - Pas de + dans les onglets ni dans les intercalaires : le + du bas donne la valeur de l'onglet ouvert
+    (`nbTabGives`, `pages.js`).
 - `boot.js` : attend les données, puis charge, dans l'ordre : notebook.js, habit.js, sortes.js, ext.js, organiser.js, regard.js,
   formes.js, pages.js, modules.js, types.js, gestes.js, atelier.js, reglages.js, tableau.js, note.js, autres.js et telephone.js.
   Quand tout est chargé : `window.NB_READY = true`. `?demo` ouvre avec les livres d'exemple de la maquette (`NB_DEMO`, pour les

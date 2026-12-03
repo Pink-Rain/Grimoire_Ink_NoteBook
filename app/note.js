@@ -166,7 +166,7 @@ reglagesHTML = function () {
 /* ============ un Choix ouvert depuis Étiquettes › : ses valeurs en colonne (P-G7) ============ */
 function nbNoChoixColHTML(t, tg) {
   const v = tg.v, ids = Array.isArray(v) ? v : v ? [v] : [], on = id => ids.includes(id), p = tg.p || [], last = ids[ids.length - 1];
-  return `<div class="nbchoix nbnocol2" data-nbvfor="form">${(t.values || []).map(x => `<button class="popt" data-nbvval="${x.id}" aria-current="${on(x.id)}">${esc(x.label)}</button>${x.id === last ? `<div class="nbprecis">${[...new Set(ids.flatMap(id => ((t.values || []).find(y => y.id === id) || {}).precis || []))].map(d => `<button class="famb" data-nbvp="${esc(d)}" aria-current="${p.includes(d)}">${esc(d)}</button>`).join('')}<input class="nbmd" data-nbv="pnew" placeholder="plus précis…" autocomplete="off" enterkeyhint="done"></div>` : ''}`).join('')}
+  return `<div class="nbchoix nbnocol2" data-nbvfor="form">${(t.values || []).map(x => `<button class="popt" data-nbvval="${x.id}" aria-current="${on(x.id)}">${esc(x.label)}</button>${on(x.id) ? nbPrecisRowHTML(x, p, false) : ''}`).join('')}
     <label class="field ink" data-ink="line"><input data-nbv="valnew" placeholder="Une valeur, puis Entrée" autocomplete="off" enterkeyhint="done"></label></div>`;
 }
 const nbNoTagEdit0 = tagEditHTML;
@@ -261,3 +261,95 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-note">
 .nbpop .nbicotap button { padding: 3px 4px; }
 .nbpop .nbicotap svg { width: 15px; height: 15px; }
 </style>`);
+
+/* ============ la mise en forme du texte (0.7.1) ============
+   Texte · Titre · Légende, les nuances et ⌀ (sans mise en forme) agissent sur chaque morceau de texte sélectionné, ligne par
+   ligne. Avant, un titre posé sur un titre grossissait (Chrome écrit des tailles « en dur », style="font-size…", quand on
+   fusionne ou efface des lignes), Titre → Texte ne changeait rien, et ⌀ sur tout le texte gardait la mise en forme du début.
+   Ici : chaque morceau sort de ce qui lui donnait sa taille (ou sa couleur, ou tout pour ⌀) — classes, styles en dur, <font>,
+   et pour ⌀ aussi gras, italique… —, puis reçoit la nouvelle classe s'il y en a une. Gras et italique restent à execCommand. */
+const NB_FMT_CLS = { size: ['t-titre', 't-leg'], color: ['c1', 'c2', 'c3', 'c4', 'cacc'] };
+const NB_FMT_STY = { size: ['font-size', 'font-family', 'line-height', 'letter-spacing', 'text-transform', 'font-variant', 'font-weight'], color: ['color', '-webkit-text-fill-color', 'background-color'] };
+const NB_FMT_INL = /^(B|STRONG|I|EM|U|S|STRIKE|SPAN|FONT|MARK|SUB|SUP|SMALL|BIG)$/;
+/* cet élément donne-t-il ce genre de mise en forme ? */
+function nbFmtHas(x, kind) {
+  if (!x || x.nodeType !== 1 || !NB_FMT_INL.test(x.tagName)) return false;
+  if (kind === 'clear') return true;
+  if (NB_FMT_CLS[kind].some(c => x.classList.contains(c))) return true;
+  if (x.style && NB_FMT_STY[kind].some(p => x.style.getPropertyValue(p))) return true;
+  if (x.tagName === 'FONT') return kind === 'size' ? x.hasAttribute('size') || x.hasAttribute('face') : x.hasAttribute('color');
+  return false;
+}
+/* lui retirer ce genre de mise en forme ; un <span> (ou <font>) qui n'a plus rien disparaît, son texte reste */
+function nbFmtStrip(x, kind) {
+  if (kind === 'clear') { x.replaceWith(...x.childNodes); return; }
+  NB_FMT_CLS[kind].forEach(c => x.classList.remove(c));
+  if (x.style) NB_FMT_STY[kind].forEach(p => x.style.removeProperty(p));
+  if (x.tagName === 'FONT') (kind === 'size' ? ['size', 'face'] : ['color']).forEach(a => x.removeAttribute(a));
+  if (x.getAttribute('style') === '') x.removeAttribute('style');
+  if (x.getAttribute('class') === '') x.removeAttribute('class');
+  if ((x.tagName === 'SPAN' || x.tagName === 'FONT') && !x.attributes.length) x.replaceWith(...x.childNodes);
+}
+const nbFmtFull = f => f.textContent !== '' || !!(f.querySelector && f.querySelector('br, img, svg, input, button, canvas, video, audio'));
+/* sortir le texte t de l'élément A : ce qui est avant et après t reste dans deux copies de A */
+function nbFmtIsolate(A, t) {
+  const pre = document.createRange(); pre.setStart(A, 0); pre.setEndBefore(t);
+  const post = document.createRange(); post.setStartAfter(t); post.setEnd(A, A.childNodes.length);
+  const f1 = pre.extractContents(), f2 = post.extractContents();
+  if (nbFmtFull(f1)) { const a1 = A.cloneNode(false); a1.append(f1); A.before(a1); }
+  if (nbFmtFull(f2)) { const a2 = A.cloneNode(false); a2.append(f2); A.after(a2); }
+}
+function nbFmtRun(ed, kind, cls) {
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const r = sel.getRangeAt(0); if (r.collapsed || !ed.contains(r.commonAncestorContainer)) return;
+  /* couper les textes aux bords de la sélection (la sélection suit les coupures) */
+  if (r.endContainer.nodeType === 3 && r.endOffset > 0 && r.endOffset < r.endContainer.length) r.endContainer.splitText(r.endOffset);
+  if (r.startContainer.nodeType === 3 && r.startOffset > 0 && r.startOffset < r.startContainer.length) r.startContainer.splitText(r.startOffset);
+  const texts = [], w = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT);
+  for (let t = w.nextNode(); t; t = w.nextNode()) {
+    if (!t.data || !r.intersectsNode(t)) continue;
+    if (t === r.startContainer && r.startOffset >= t.length) continue;
+    if (t === r.endContainer && r.endOffset === 0) continue;
+    if (!t.data.trim() && t.parentNode === ed && !cls) continue;
+    texts.push(t);
+  }
+  if (!texts.length) return;
+  const made = [];
+  texts.forEach(t => {
+    /* l'élément le plus haut qui donne cette mise en forme : on en sort le texte */
+    let A = null; for (let x = t.parentNode; x && x !== ed; x = x.parentNode) if (nbFmtHas(x, kind)) A = x;
+    if (A) {
+      nbFmtIsolate(A, t);
+      const chain = []; for (let x = t.parentNode; x && x !== ed; x = x.parentNode) { chain.push(x); if (x === A) break; }
+      chain.forEach(x => { if (nbFmtHas(x, kind)) nbFmtStrip(x, kind); });
+    }
+    if (cls && t.data.trim()) { const sp = document.createElement('span'); sp.className = cls; t.replaceWith(sp); sp.append(t); made.push(sp); }
+    else made.push(t);
+  });
+  /* recoller les morceaux voisins de même classe ; ôter les éléments de mise en forme restés vides */
+  ed.querySelectorAll('span[class]').forEach(a => {
+    let b = a.nextSibling;
+    while (b && b.nodeType === 1 && b.tagName === 'SPAN' && b.className === a.className && !b.getAttribute('style') && !a.getAttribute('style')) {
+      const nx = b.nextSibling; a.append(...b.childNodes); const i = made.indexOf(b); if (i >= 0) made[i] = a; b.remove(); b = nx;
+    }
+  });
+  ed.querySelectorAll('*').forEach(x => { if (NB_FMT_INL.test(x.tagName) && x.isConnected && !nbFmtFull(x)) x.remove(); });
+  const live = made.filter(x => x.isConnected);
+  if (live.length) { const nr = document.createRange(); nr.setStartBefore(live[0]); nr.setEndAfter(live[live.length - 1]); sel.removeAllRanges(); sel.addRange(nr); }
+}
+const nbFmtApply0 = fmtApply;
+fmtApply = function (cmd) {
+  const ed = fmtEditor(); if (!ed) return;
+  if (cmd === 'clear') nbFmtRun(ed, 'clear', '');
+  else if (cmd.startsWith('size:')) nbFmtRun(ed, 'size', cmd.slice(5));
+  else if (cmd.startsWith('color:')) nbFmtRun(ed, 'color', cmd.slice(6));
+  else return nbFmtApply0(cmd);
+  ed.dispatchEvent(new Event('input', { bubbles: true }));
+  placeFmt();
+};
+/* un texte affiché ailleurs (calendrier, listes, titres de modules, recherche) : sans balises ET sans codes (&nbsp;, &amp;…) */
+const nbDecodeEl = document.createElement('textarea');
+function nbDecode(s) { nbDecodeEl.innerHTML = String(s || '').replace(/</g, '&lt;'); return nbDecodeEl.value; }
+stripH = function (h) { return nbDecode(String(h || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/[\s ]+/g, ' ').trim(); };
+const nbNoTitle0 = nbTitle;
+nbTitle = function (n) { return nbDecode(nbNoTitle0(n)); };

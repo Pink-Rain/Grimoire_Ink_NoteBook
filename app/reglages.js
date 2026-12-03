@@ -59,8 +59,21 @@ renderPage = function () {
   $$('.nbrulemeta', head).forEach(x => x.remove());
   const h1 = $('h1', head), txt = nbRuleText(pg);
   if (h1 && txt && !$('.nbh1i', h1)) h1.insertAdjacentHTML('beforeend', nbI(txt, 'nbh1i'));
+  /* 0.7.1 : le pinceau, à côté des réglages de la page : l'Atelier du chapitre de la page (ou du livre, pour une page hors chapitre) */
+  const gear = $('.nbheadbtns > [data-nbpgset]', head), par = pg.parentId && nodeById(pg.parentId);
+  if (gear && !$('[data-nbatpage]', head)) {
+    const atl = par && par.kind !== 'page' ? `Atelier de « ${par.title || 'Chapitre sans nom'} »` : 'Atelier du livre';
+    gear.insertAdjacentHTML('beforebegin', `<button class="nbhb" data-nbatpage="${pg.id}" aria-label="${esc(atl)}" title="${esc(atl)}">${nbAtelierSVG()}</button>`);
+  }
   return r;
 };
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-nbatpage]'); if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  const pg = nodeById(b.dataset.nbatpage); if (!pg) return;
+  const par = pg.parentId && nodeById(pg.parentId);
+  state.book = pg.bookId; nbGoAtelier(par && !par.deleted && par.kind !== 'page' ? par : null);
+}, true);
 
 /* ============ l'ordre d'une page ============ */
 const nbRgKey = (n, pg) => n.pageId === pg.id ? n.order : (n.places ? n.places[pg.id] : undefined);

@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.7.1",
+    "date": "2026-12-03",
+    "changes": [
+      "Le menu de la bibliothèque s’affiche dès l’ouverture de l’app (avant, il fallait passer par Notes griffonnées). Dans ce menu, toucher « Bibliothèque » ramène à la bibliothèque.",
+      "Notes griffonnées retrouve son sceau dans la bibliothèque.",
+      "Un livre se supprime : au bas de son Atelier, « Supprimer ce livre… », avec confirmation. Il va dans la Corbeille, avec ses pages et ses notes, et s’en remet d’un toucher.",
+      "Une page a maintenant le pinceau à côté de ses réglages : il ouvre l’Atelier de son chapitre.",
+      "Les étiquettes Case à cocher sont dans la zone des étiquettes de la note (et non plus dans le texte), et se cochent toujours d’un toucher.",
+      "Choix à plusieurs valeurs : chaque détail « plus précis » va avec son choix. On ne voit que les détails de chaque valeur choisie, et l’étiquette se lit « Presset › Livre, Utilisation › Bujo ». Retirer un choix retire ses détails.",
+      "Mise en forme du texte : ⌀ remet vraiment tout à zéro, même sur tout le texte sélectionné ; un titre posé sur un titre ne grossit plus ; Titre → Texte rend au texte sa taille normale.",
+      "Plus de codes bizarres (&nbsp;, &amp;…) dans le calendrier et les listes quand une note a des couleurs, des titres ou des légendes.",
+      "Plus de + sous les onglets ni sur les intercalaires d’une page : le + du bas suffit, et une note créée pendant qu’un onglet est ouvert en reçoit la valeur."
+    ]
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-03",
     "changes": [

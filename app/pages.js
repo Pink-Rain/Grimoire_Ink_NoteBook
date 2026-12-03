@@ -261,7 +261,7 @@ function nbSecsHTML(pg, gs, outer) {
     const key = pg.id + '|' + (outer ? outer.key + '>' : '') + g.key, plie = !!state.nbPlis[key];
     NB_SECS[key] = { gives: [outer && outer.give, g.give].filter(Boolean) };
     return `<section class="nbsec" data-nbsec="${esc(key)}"><header class="nbsech"><button class="nbfold" data-nbfold="${esc(key)}" aria-expanded="${!plie}" aria-label="${plie ? 'Déplier' : 'Replier'}">${ICON.chev(hash(key))}</button>
-      <h2>${esc(g.label)}</h2><span class="n">${g.notes.length || ''}</span>${g.give ? `<button class="nbplus" data-nbsecadd="${esc(key)}" aria-label="Une note ici" title="Une note ici">+</button>` : ''}</header>
+      <h2>${esc(g.label)}</h2><span class="n">${g.notes.length || ''}</span></header>
       ${nbTrait(hash(key))}${plie ? '' : `<div class="mosaic">${g.notes.map((n, i) => noteHTML(n, { idx: i })).join('')}</div>`}</section>`;
   }).join('');
 }
@@ -274,8 +274,11 @@ function nbGroupedHTML(pg, ns) {
   let body;
   if (g.pres === 'deux' && g.par2) { const inner = nbPageGroups(G.notes, g.par2); body = inner ? nbSecsHTML(pg, inner, G) : ''; }
   else body = `<div class="mosaic">${G.notes.map((n, i) => noteHTML(n, { idx: i })).join('')}</div>`;
-  return tabs + (G.give ? `<div class="nbtabadd"><button class="nbplus" data-nbsecadd="${esc(pg.id + '|' + G.key)}" aria-label="Une note ici" title="Une note ici">+</button></div>` : '') + body;
+  /* 0.7.1 : pas de + sous les onglets (le + du bas suffit) ; une note créée pendant qu'un onglet est ouvert en reçoit la valeur */
+  nbTabGives = { page: pg.id, gives: [G.give].filter(Boolean) };
+  return tabs + body;
 }
+let nbTabGives = null;
 /* une note écrite dans un intercalaire (ou un onglet) en reçoit la valeur */
 function nbNewWith(gives) {
   openForm();
@@ -520,6 +523,8 @@ openForm = function (id, type) {
   const p = m && m.preset && (db.presets || []).find(x => x.id === m.preset && !x.deleted);
   const r = nbOF2.call(this, id, m && (m.type || p) && (!type || type === 'text') ? (m.type || (p && p.kind) || type) : type);
   if (p && form.note) { applyPreset(p.id); refreshForm(); }
+  /* l'onglet ouvert (s'il y en a un) donne sa valeur à la nouvelle note */
+  if (pg && form.note && form.isNew && nbTabGives && nbTabGives.page === pg.id && nbTabGives.gives.length && $('#view .nbgtabs')) { nbTabGives.gives.forEach(g => nbGiveCond(form.note, g, true)); refreshForm(); }
   const bk = state.view === 'draft' ? state.nbDraftBook : state.view === 'tags' ? (state.tagBook || state.book) : state.view === 'library' ? null : state.book;
   if (form.note && form.isNew && form.dest && form.dest.kind === 'volantes' && bk && bookById(bk)) form.dest = { kind: 'marge', bookId: bk };
   return r;

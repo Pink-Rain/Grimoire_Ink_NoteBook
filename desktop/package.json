@@ -1,7 +1,7 @@
 {
   "name": "grimoire-note-book-desktop",
   "productName": "Grimoire Ink Notebook",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Grimoire Ink Notebook (application PC)",
   "author": "Grimoire",
   "main": "main.js",

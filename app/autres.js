@@ -73,12 +73,13 @@ renderTags = function () {
   if ((state.tagBook || state.book) === NB_GRIFFON) { state.view = 'draft'; state.nbDraftBook = NB_GRIFFON; return renderDraft(); }
   return nbAutTags0.apply(this, arguments);
 };
-/* la bibliothèque ne montre pas son sceau */
-const nbAutLib0 = drawLibrary;
-drawLibrary = function () {
-  const all = db.books; if (!all.some(b => b.id === NB_GRIFFON)) return nbAutLib0.apply(this, arguments);
-  db.books = all.filter(b => b.id !== NB_GRIFFON);
-  try { return nbAutLib0.apply(this, arguments); } finally { db.books = all; }
+/* 0.7.1 : la bibliothèque garde le sceau « Notes griffonnées » ; le toucher mène à sa page (renderBook ci-dessus) */
+const nbAutRL0 = renderLibrary;
+renderLibrary = function () {
+  /* les notes sans livre ont leur sceau dès la bibliothèque (pas seulement après une visite de Notes griffonnées) */
+  const loose = db.notes.some(n => !n.deleted && !n.pageId && !n.bookId), had = !!bookById(NB_GRIFFON);
+  nbGriffon(); if (loose || (!had && bookById(NB_GRIFFON))) persist();
+  return nbAutRL0.apply(this, arguments);
 };
 
 /* ============ Corbeille (P-H4) : la phrase dans un ⓘ à côté du titre ============ */
@@ -182,7 +183,7 @@ function nbAutDrawLib() {
   }).join('');
   drawer.innerHTML = `<div class="nbautlib">
     <div class="nbauttop">${phone ? `<button class="x" data-close aria-label="Fermer le menu">${ICON.close(31)}</button>` : `<button class="nbautpin" data-pin>${pinned ? 'Détacher' : 'Épingler'}</button>`}</div>
-    <div class="nbauthd"><span></span><b>Bibliothèque</b><span></span></div>
+    <div class="nbauthd"><span></span><button type="button" data-go-lib title="La bibliothèque">Bibliothèque</button><span></span></div>
     <div class="nbautls">${row('data-nbaut-g', 'Notes griffonnées', plural(gn, 'note', 'notes'), here)}${nbAutTraitSVG(41)}${books}</div>
     <div class="nbautbas"><button data-go-trash>Corbeille</button><button data-settings>Réglages</button></div>
   </div>`;
@@ -191,6 +192,67 @@ const nbAutRD0 = renderDrawer;
 renderDrawer = function () {
   if (nbAutLibMenu()) { nbAutDrawLib(); return; }
   return nbAutRD0.apply(this, arguments);
+};
+
+
+/* ============ supprimer un livre (0.7.1) ============ */
+/* Au bas de l'Atelier du livre : « Supprimer ce livre… », une confirmation, puis le livre, ses chapitres, ses pages et ses notes
+   vont dans la corbeille (deleted + delBy = id du livre, comme un chapitre) ; la Corbeille les remet d'un toucher. */
+function nbAutBookIds(b) {
+  const nodes = db.nodes.filter(x => x.bookId === b.id && !x.deleted), ids = new Set(nodes.map(x => x.id));
+  const notes = db.notes.filter(n => !n.deleted && (n.bookId === b.id || (n.pageId && ids.has(n.pageId))));
+  return { nodes, notes };
+}
+function nbAutDelBook(id) {
+  const b = bookById(id); if (!b || b.deleted || b.id === NB_GRIFFON) return;
+  const { nodes, notes } = nbAutBookIds(b);
+  nodes.forEach(x => { x.deleted = true; x.delBy = id; touch(x); });
+  notes.forEach(n => { n.deleted = true; n.delBy = id; touch(n); });
+  b.deleted = true; b.delBy = id; touch(b);
+  if (typeof nbPopClose === 'function') nbPopClose();
+  closeSheet(); openDrawer(false);
+  state.view = 'library'; state.reveal = true; state.nbAtChap = null; state.tagScope = null;
+  persist(); render(); view.scrollTop = 0;
+  toast(`« ${b.title || 'Sans titre'} » est dans la corbeille.`, 'Annuler', () => nbAutBookBack(id));
+}
+function nbAutBookBack(id) {
+  const b = bookById(id); if (!b) return;
+  [...db.nodes, ...db.notes].filter(x => x.delBy === id).forEach(x => { x.deleted = false; delete x.delBy; touch(x); });
+  b.deleted = false; delete b.delBy; touch(b);
+  persist(); render();
+}
+/* le bas de l'Atelier d'un livre (pas d'un chapitre) */
+const nbAutTagsDel0 = renderTags;
+renderTags = function () {
+  const r = nbAutTagsDel0.apply(this, arguments);
+  const b = state.view === 'tags' && !state.nbAtChap && bookById(state.tagBook || state.book), box = $('.tagspage', view);
+  if (b && !b.deleted && b.id !== NB_GRIFFON && box && !$('.nbautdelb', box)) box.insertAdjacentHTML('beforeend', `<div class="nbautdelb"><button type="button" data-nbautdelbook="${b.id}">Supprimer ce livre…</button></div>`);
+  return r;
+};
+document.addEventListener('click', e => {
+  let b;
+  if ((b = e.target.closest('[data-nbautdelbook]'))) {
+    e.stopPropagation(); e.preventDefault();
+    const bk = bookById(b.dataset.nbautdelbook); if (!bk) return;
+    const { nodes, notes } = nbAutBookIds(bk), np = nodes.filter(x => x.kind === 'page').length;
+    const what = [np ? plural(np, 'page', 'pages') : '', notes.length ? plural(notes.length, 'note', 'notes') : ''].filter(Boolean).join(' et ');
+    nbPopOpen(b, `<div class="nbautconf"><p class="t">Supprimer « ${esc(bk.title || 'Sans titre')} » ?</p><p class="d">${what ? `Le livre, ses ${esc(what)} vont dans la corbeille.` : 'Le livre va dans la corbeille.'} Tu pourras le remettre.</p>
+      <div class="nbautconfb"><button type="button" class="famb" data-nbautdelno>Annuler</button><button type="button" class="famb nbautdelyes" data-nbautdelyes="${bk.id}">Supprimer</button></div></div>`);
+  } else if ((b = e.target.closest('[data-nbautdelyes]'))) { e.stopPropagation(); nbAutDelBook(b.dataset.nbautdelyes); }
+  else if (e.target.closest('[data-nbautdelno]')) { e.stopPropagation(); nbPopClose(); }
+  else if ((b = e.target.closest('[data-nbautbookback]'))) { e.stopPropagation(); nbAutBookBack(b.dataset.nbautbookback); }
+}, true);
+/* la Corbeille : les livres supprimés (à remettre d'un toucher) ; leurs notes ne s'y étalent pas, elles reviennent avec eux */
+const nbAutTrashB0 = renderTrash;
+renderTrash = function () {
+  const gone = db.books.filter(b => b.deleted && b.delBy === b.id), ids = new Set(gone.map(b => b.id));
+  const all = db.notes; db.notes = all.filter(n => !(n.deleted && ids.has(n.delBy)));
+  try { nbAutTrashB0.apply(this, arguments); } finally { db.notes = all; }
+  if (!gone.length) return;
+  const head = $('.pagehead', view); if (!head) return;
+  head.insertAdjacentHTML('afterend', `<div class="sec nbgone nbautgoneb"><span class="k">Livres</span><div class="chips">${gone.map(b => `<button class="chip" data-nbautbookback="${b.id}">${esc(b.title || 'Sans titre')}</button>`).join('')}</div></div>`);
+  inkify(view);
+  const blank = $('.blank', view); if (blank) blank.remove();
 };
 
 /* ============ Chercher, partout (P-H2, P-H2b) ============ */
@@ -289,7 +351,8 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-autres">
 #drawer .nbauttop .x svg { width: 15px; height: 15px; }
 #drawer .nbauthd { display: flex; align-items: center; gap: 14px; margin: 18px 0 24px; }
 #drawer .nbauthd span { flex: 1; height: 1px; background: currentColor; opacity: .25; }
-#drawer .nbauthd b { font-weight: 400; font-family: var(--f-mono); font-size: 11px; letter-spacing: .36em; margin-right: -.36em; text-transform: uppercase; opacity: .85; }
+#drawer .nbauthd button:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+#drawer .nbauthd b, #drawer .nbauthd button { font-weight: 400; font-family: var(--f-mono); font-size: 11px; letter-spacing: .36em; margin-right: -.36em; text-transform: uppercase; opacity: .85; }
 #drawer .nbautrow { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 0; text-align: left; }
 #drawer .nbautrow .t { font-family: var(--f-title); font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 #drawer .nbautrow .d { flex: 1; min-width: 12px; border-bottom: 1px dotted color-mix(in srgb, currentColor 30%, transparent); transform: translateY(-4px); }
@@ -297,6 +360,14 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-autres">
 #drawer .nbautrow:hover .t, #drawer .nbautrow.on .t { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
 #drawer .nbauttrait { display: block; width: 100%; height: 4px; overflow: visible; margin: 10px 0 8px; }
 #drawer .nbauttrait path { vector-effect: non-scaling-stroke; }
+.nbautdelb { margin: 56px 0 10px; text-align: center; }
+.nbautdelb button { font-family: var(--f-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .45; }
+.nbautdelb button:hover { opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
+.nbautconf { display: grid; gap: 8px; max-width: 290px; }
+.nbautconf .t { margin: 0; font-family: var(--f-title); font-size: 18px; }
+.nbautconf .d { margin: 0; font-size: 14px; opacity: .75; }
+.nbautconfb { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.nbautconfb .nbautdelyes { text-decoration: underline; text-underline-offset: 4px; }
 #drawer .nbautbas { margin-top: auto; padding-top: 34px; display: flex; justify-content: center; gap: 30px; }
 #drawer .nbautbas button { font-family: var(--f-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; opacity: .55; }
 #drawer .nbautbas button:hover { opacity: 1; }

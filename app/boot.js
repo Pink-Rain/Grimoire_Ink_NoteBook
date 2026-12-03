@@ -21,7 +21,8 @@
       var t = tg.t && typeof typeById === 'function' ? typeById(tg.t) : null;   /* typeById : défini par la maquette */
       if (t && t.kind === 'case') boxes += '<button class="nbcasetitle" data-nbcasetoggle="' + note.id + ':' + i + '" title="' + String(t.name).replace(/"/g, '&quot;') + '" aria-label="' + String(t.name).replace(/"/g, '&quot;') + (tg.v ? ' : cochée' : ' : pas cochée') + '">' + window.nbCaseHTML(!!tg.v, note.seed + i) + '</button>';
     });
-    return boxes ? '<div class="nbcaseline"><span class="nbcases">' + boxes + '</span><div class="nbcasecontent">' + inner + '</div></div>' : inner;
+    /* 0.7.1 : les cases sont dans la zone des étiquettes (sortes.js, tagGroups) ; plus rien sur la ligne du titre */
+    return window.NB_CASE_TITRE && boxes ? '<div class="nbcaseline"><span class="nbcases">' + boxes + '</span><div class="nbcasecontent">' + inner + '</div></div>' : inner;
   };
   /* l'espacement des notes (Réglages) : un facteur sur l'écart de la maquette */
   window.NB_GAPS = [['serre', 'Serré', 0.5], ['normal', 'Normal', 1], ['aere', 'Aéré', 1.75], ['large', 'Très aéré', 2.6]];
@@ -47,7 +48,12 @@
   /* l'ordre compte : chaque fichier peut reprendre ce que les précédents ont posé (0.7.0 : habit.js, sortes.js, puis les écrans) */
   var FILES = ['notebook.js', 'habit.js', 'sortes.js', 'ext.js', 'organiser.js', 'regard.js', 'formes.js', 'pages.js', 'modules.js', 'types.js', 'gestes.js',
     'atelier.js', 'reglages.js', 'tableau.js', 'note.js', 'autres.js', 'telephone.js'];
-  FILES.reduce(function (p, f) { return p.then(function () { return load(f); }); }, window.NBHost.ready()).then(function () { window.NB_READY = true; }).catch(function (e) {
+  FILES.reduce(function (p, f) { return p.then(function () { return load(f); }); }, window.NBHost.ready()).then(function () {
+    /* tout est chargé : on redessine une fois, avec ce que les derniers fichiers ont posé (sinon le premier écran et le menu
+       restent ceux de la maquette jusqu'au premier changement de page — 0.7.1) */
+    try { if (typeof render === 'function') render(); } catch (e) { console.error(e); }
+    window.NB_READY = true;
+  }).catch(function (e) {
     console.error(e);
     document.body.insertAdjacentHTML('beforeend', '<p style="font-family:serif;padding:24px">Ink Notebook n’a pas pu démarrer : ' + String(e.message || e) + '</p>');
   });
