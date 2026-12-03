@@ -233,7 +233,8 @@ function nbAtTagsHTML(b, cur) {
     <div class="tgrid nbatgrid">${ts.map(tile).join('')}${shown.length === 1 && i === 0 ? nouvelle : ''}</div>`).join('');
   if (shown.length !== 1) h += `<div class="nbatgap"></div><div class="tgrid nbatgrid">${nouvelle}</div>`;
   const above = cur ? db.tagTypes.filter(t => !t.deleted && t.bookId === b.id && (t.nodeId == null || pathOf(cur).some(c => c.id === t.nodeId))) : [];
-  if (above.length) h += `<div class="nbatinh"><span class="k2">Valables ici aussi</span><span>${above.map(t => esc(t.name)).join(', ')}</span></div>`;
+  const fam = t => { const i = NB_AT_FAM.findIndex(f => f[1].includes(t.kind)); return i < 0 ? 99 : i * 10 + NB_AT_FAM[i][1].indexOf(t.kind); };
+  if (above.length) h += `<div class="nbatinh"><span class="k2">Valables ici aussi</span><span>${above.slice().sort((x, y) => fam(x) - fam(y)).map(t => esc(t.name)).join(', ')}</span></div>`;
   return `<div class="nbatbody">${h}</div>`;
 }
 
@@ -271,7 +272,7 @@ function nbAtNewStyleHTML(cur) {
   return `<div class="ttile nbatopen nbatnews" data-nbatst>
     <div class="nbath"><span class="k2">Nouveau style · ${esc(nbAtScopeName(cur))}</span><span class="nbatsp"></span><button type="button" class="nbatclose" data-nbatstclose aria-label="Fermer" title="refermer">${nbAtXSVG()}</button></div>
     <div class="nbatsthead">${miniHTML({ contour: look.contour, fond: look.fond }, 31, 52, 36)}<input class="nbatname" id="stNewName" data-nbatstname value="${esc(st ? st.name : a.name || '')}" placeholder="Nom" autocomplete="off" aria-label="Nom du style"></div>
-    ${nbAtField('Pour', NB_AT_INFO.pour, `<button type="button" class="nbatpour" data-nbatpour aria-haspopup="true">${nbAtPourIcon(kind)}<span>${esc(kind ? GNAME[kind] : 'Tous les types')}</span><svg class="nbchev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.3 C4 5.8 5 7 6 8 C7.1 6.9 8.2 5.6 9.6 4.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button>`)}
+    ${nbAtField('Pour', NB_AT_INFO.pour, `<button type="button" class="nbatpour" data-nbatpour aria-haspopup="true">${kind ? glyph(kind) : ''}<span>${esc(kind ? GNAME[kind] : 'Tous les types')}</span><svg class="nbchev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.3 C4 5.8 5 7 6 8 C7.1 6.9 8.2 5.6 9.6 4.2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></svg></button>`)}
     ${nbAtField('Contour', '', nbThumbs('data-nbatstc', 'contour', look.contour), 'nbatthf')}
     ${nbAtField('Fond', '', nbThumbs('data-nbatstf', 'fond', look.fond), 'nbatthf')}
   </div>`;
@@ -329,7 +330,7 @@ renderTags = function () {
   const lieux = !c && tab !== 'sommaire' ? `<nav class="tscopes nbatscopes" aria-label="Où">${scopes.map(sc => `<button type="button" data-ttscope="${sc.id || ''}" class="${count(sc.id) ? '' : 'vide'}" aria-current="${cur === sc.id}">${esc(sc.title)}</button>`).join('')}${nbI(NB_AT_INFO.lieux)}</nav>` : '';
   const body = tab === 'types' ? nbAtTypesHTML(b, cur) : tab === 'styles' ? nbAtStylesHTML(b, cur)
     : tab === 'sommaire' ? `<div class="nbatbody nbatsom">${nbToc(b, true, c ? c.id : null)}</div>` : nbAtTagsHTML(b, cur);
-  view.innerHTML = `<div class="tagspage nbat${c ? ' nbatchap' : ''}"><header class="pagehead nbathd"><div class="crumb">${nbCrumb(b, c ? [...pathOf(c.id), c] : [])}</div><h1>Atelier</h1>${sub}</header>
+  view.innerHTML = `<div class="tagspage nbat${c ? ' nbatchap' : ''}"><header class="pagehead nbathd"><div class="crumb">${nbCrumb(b, c ? [...pathOf(c.id), c] : []).split(' &nbsp;/&nbsp; ').join(' / ')}</div><h1>Atelier</h1>${sub}</header>
     ${tabs}${lieux}${body}</div>`;
   nbAtMasonry(view);
   if (typeof nbTocAfter === 'function') nbTocAfter();
@@ -715,6 +716,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbatprecis .nbi { opacity: .4; }
 .nbatadd { display: flex; align-items: flex-end; padding: 2px 0 0 2px; }
 .nbatnew, .nbatnewnum, .nbatname, .nbatin { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); outline: none; min-width: 0; }
+.nbat input:focus-visible, .nbat [contenteditable]:focus-visible { outline: none; }
 .nbatnew::placeholder, .nbatnewnum::placeholder, .nbatname::placeholder, .nbatin::placeholder { color: inherit; opacity: .4; }
 .nbatnew:focus, .nbatnewnum:focus, .nbatname:focus, .nbatin:focus { border-bottom-color: color-mix(in srgb, var(--ink) 55%, transparent); }
 .nbatnew { width: 240px; font-size: 14px; padding: 1px 2px 3px; }
@@ -778,7 +780,7 @@ document.head.insertAdjacentHTML('beforeend', `<style id="nb-atelier">
 .nbath .k2 { opacity: .5; }
 /* Types : la mosaïque */
 .nbat .atcat.nbatcat { margin: 0; }
-.nbat .atcat.nbatcat h2 { margin: 22px 0 10px; font-size: 21px; }
+.nbat .atcat.nbatcat h2 { margin: 16px 0 10px; font-size: 21px; }
 .nbat .atcat.nbatcat:first-child h2 { margin-top: 0; }
 .nbat .atcat.nbatcat h2 svg { width: 22px; height: 22px; }
 .nbatmos { display: flex; gap: 12px; align-items: flex-start; }
